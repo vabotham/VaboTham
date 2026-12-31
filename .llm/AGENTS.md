@@ -4,9 +4,9 @@
 | --- | --- |
 | Role | • Deep index, `.llm/` section map, directory boundaries, and doc-maintenance rules (start sessions at root [`AGENTS.md`](../AGENTS.md); load this file only when checking boundaries, section anchors, or updating `.llm/` docs) |
 | Reference Docs | • [FEATURE.md](FEATURE.md) (features, UX & design tokens)<br>• [ARCH.md](ARCH.md) (architecture, schema, API & limits)<br>• [DEV.md](DEV.md) (engineering rules & gates) |
-| Skills & Bridges | • Repo skills: [`.agents/skills/`](../.agents/skills/) (Claude symlink [`.claude/skills`](../.claude/skills))<br>• Bridges: [`CLAUDE.md`](../CLAUDE.md), [`.gemini/settings.json`](../.gemini/settings.json) |
+| Skills | • Repo skills: [`.agents/skills/`](../.agents/skills/)<br>• Canonical agent instructions: root [`AGENTS.md`](../AGENTS.md) (no tool-specific bridge files) |
 | Status | • Shipped contracts maintained in `FEATURE.md`, `ARCH.md`, and `DEV.md` |
-| Last updated | `2026-12-31` |
+| Last updated | `2027-01-01` |
 
 ## 1. Document Section Map (Read Specific Sections Only)
 

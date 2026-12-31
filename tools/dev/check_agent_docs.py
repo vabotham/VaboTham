@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import pathlib
 import re
@@ -95,39 +94,6 @@ def check_root_and_nested_agents(errors: list[str]) -> list[pathlib.Path]:
                 f"Nested {rel} exceeds budget ({len(sub_lines)} lines / {len(sub_raw)} bytes; max {MAX_NESTED_AGENTS_LINES} lines / {MAX_NESTED_AGENTS_BYTES} bytes).",
             )
     return nested
-
-
-def check_bridges(errors: list[str]) -> None:
-    claude_md = ROOT / "CLAUDE.md"
-    if not claude_md.is_file() or claude_md.read_text(encoding="utf-8-sig").strip() != "@AGENTS.md":
-        fail(errors, "CLAUDE.md must exist and contain '@AGENTS.md'")
-
-    claude_skills = ROOT / ".claude" / "skills"
-    if claude_skills.is_symlink():
-        target = os.readlink(claude_skills)
-        if target != "../.agents/skills":
-            fail(errors, f".claude/skills symlink target is {target!r}, expected '../.agents/skills'")
-        else:
-            resolved = safe_resolve(errors, claude_skills, target, base_dir=claude_skills.parent)
-            if resolved is not None and not resolved.is_dir():
-                fail(errors, ".claude/skills symlink does not resolve to an existing directory")
-    elif os.name == "nt" and claude_skills.is_file():
-        if claude_skills.read_text(encoding="utf-8-sig").strip() != "../.agents/skills":
-            fail(errors, ".claude/skills Windows symlink placeholder must equal '../.agents/skills'")
-    else:
-        fail(errors, ".claude/skills must be a symlink to ../.agents/skills")
-
-    gemini_settings = ROOT / ".gemini" / "settings.json"
-    if not gemini_settings.is_file():
-        fail(errors, "Missing .gemini/settings.json")
-    else:
-        try:
-            data = json.loads(gemini_settings.read_text(encoding="utf-8-sig"))
-            ctx = data.get("contextFileName")
-            if not isinstance(ctx, list) or "AGENTS.md" not in ctx:
-                fail(errors, ".gemini/settings.json contextFileName must include 'AGENTS.md'")
-        except json.JSONDecodeError as exc:
-            fail(errors, f"Invalid JSON in .gemini/settings.json: {exc}")
 
 
 def check_llm_docs(errors: list[str]) -> list[pathlib.Path]:
@@ -244,7 +210,6 @@ def validate_markdown_links(errors: list[str], source: pathlib.Path, text: str) 
 def validate_backtick_paths(errors: list[str], source: pathlib.Path, text: str) -> None:
     root_files = {
         "AGENTS.md",
-        "CLAUDE.md",
         "CONTRIBUTING.md",
         "README.md",
         "LICENSE",
@@ -255,7 +220,7 @@ def validate_backtick_paths(errors: list[str], source: pathlib.Path, text: str) 
         "gradle.properties",
     }
     dir_prefix_re = re.compile(
-        r"`((?:\.llm|\.agents|\.claude|\.gemini|\.github|tools|packaging|app|shared|core|server|web)/[A-Za-z0-9_./:-]+(?:#[A-Za-z0-9_.-]+)?)`"
+        r"`((?:\.llm|\.agents|\.github|tools|packaging|app|shared|core|server|web)/[A-Za-z0-9_./:-]+(?:#[A-Za-z0-9_.-]+)?)`"
     )
     root_file_re = re.compile(r"`(" + "|".join(re.escape(f) for f in sorted(root_files)) + r")`")
 
@@ -346,7 +311,6 @@ def check_skills_and_links(errors: list[str], extra_docs: list[pathlib.Path]) ->
 def main() -> int:
     errors: list[str] = []
     nested_agents = check_root_and_nested_agents(errors)
-    check_bridges(errors)
     llm_docs = check_llm_docs(errors)
 
     docs_to_validate = [ROOT / "AGENTS.md", ROOT / "CONTRIBUTING.md", ROOT / "README.md"]

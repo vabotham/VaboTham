@@ -13,7 +13,7 @@
 ## Checks Run
 
 - [ ] `git diff --check`
-- [ ] **Docs-only PR:** `python3 tools/dev/check_agent_docs.py` (when `.llm/`, `AGENTS.md`, bridges, or skills changed)
+- [ ] **Docs-only PR:** `python3 tools/dev/check_agent_docs.py` (when `.llm/`, `AGENTS.md`, or skills changed)
 - [ ] **Code / Resource / Build PR (`DEV-Q1`):** relevant Gradle tests, lint, and builds ran locally and passed
 - [ ] **User-facing strings changed (`DEV-Q6`):** updated English + all 8 locales and ran `python3 tools/parity/i18n_parity.py`
 - [ ] **Website or legal/privacy disclosure changed (`DEV-Q8`):** updated `web/site/` and ran `python3 tools/dev/check_site.py`
