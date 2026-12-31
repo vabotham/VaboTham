@@ -16,6 +16,7 @@ VaboTham is an open-source, privacy-first personal task organizer for planning b
 - [Self-Hosting the Server](#self-hosting-the-server)
 - [Building from Source](#building-from-source)
 - [Contributing & Docs](#contributing--docs)
+- [Known Limitations](#known-limitations)
 - [License](#license)
 
 ---
@@ -192,6 +193,10 @@ Client builds require explicit public endpoints (`DEV-C1` — no hardcoded produ
 - Questions, ideas, and self-hosting help: [GitHub Discussions](https://github.com/vabotham/VaboTham/discussions) · Security reports: [`SECURITY.md`](SECURITY.md) · Support: [`SUPPORT.md`](SUPPORT.md).
 - Detailed architecture, feature contracts, and engineering rules live in [`.llm/AGENTS.md`](.llm/AGENTS.md), [`.llm/FEATURE.md`](.llm/FEATURE.md), [`.llm/ARCH.md`](.llm/ARCH.md), and [`.llm/DEV.md`](.llm/DEV.md). Repeatable agent workflows and checks live in [`.agents/skills/`](.agents/skills/).
 - Contract parity, OSV CVE scanning, and generic deployment/verification helpers live under `tools/parity/`, `tools/security/`, and `tools/cutover/`.
+
+## Known Limitations
+
+- **CodeQL:** GitHub CodeQL is disabled for this repository because its Java/Kotlin extractor does not yet support Kotlin 2.5.0; CI still runs the OSV dependency CVE scan, contract parity tests, and the Gradle/Android/Web quality checks.
 
 ## License
 
