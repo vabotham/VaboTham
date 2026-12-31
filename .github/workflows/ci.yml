@@ -215,7 +215,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Resolve Gradle dependency graph
-        run: ./gradlew dumpResolvedDependencies --no-daemon --console=plain
+        run: ./gradlew dumpResolvedDependencies --no-parallel --no-daemon --console=plain
 
       - name: Query OSV for resolved dependencies
         run: python3 tools/security/osv_scan.py --resolved-deps build/resolved-dependencies.txt
