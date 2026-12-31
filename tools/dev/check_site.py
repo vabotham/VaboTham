@@ -204,9 +204,17 @@ def main() -> int:
                     errors.append(f"homepage must not load app runtime '{forbidden}'")
         for tag, key, raw in parser.links:
             link = raw.strip()
-            if not link or link.startswith(("#", "mailto:", "tel:", "data:", "javascript:")):
-                if link.startswith("#") and link[1:] and link[1:] not in parser.ids:
+            if not link:
+                continue
+            lowered_link = link.lower()
+            if lowered_link.startswith("#"):
+                if link[1:] and link[1:] not in parser.ids:
                     errors.append(f"broken in-page anchor {link} in {page.relative_to(ROOT)}")
+                continue
+            if lowered_link.startswith(("mailto:", "tel:")):
+                continue
+            if lowered_link.startswith(("data:", "javascript:")):
+                errors.append(f"forbidden link scheme '{link}' in {page.relative_to(ROOT)}")
                 continue
             parts = urlsplit(link)
             protocol_relative = link.startswith("//")
@@ -227,6 +235,7 @@ def main() -> int:
                         errors.append(f"external link not allowed '{link}' in {page.relative_to(ROOT)}")
                 continue
             if parts.scheme:
+                errors.append(f"unsupported link scheme '{link}' in {page.relative_to(ROOT)}")
                 continue
             target = resolve_route(parts.path)
             if target is None:
