@@ -24,15 +24,14 @@ env:
   CLERK_CLIENT_ID: ci-desktop-client
   CLERK_ACCOUNT_PORTAL_URL: https://accounts.ci.invalid
 
-concurrency:
-  group: codeql-${{ github.workflow }}-${{ github.ref }}-${{ matrix.language }}
-  cancel-in-progress: false
-
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    concurrency:
+      group: codeql-${{ github.workflow }}-${{ github.ref }}-${{ matrix.language }}
+      cancel-in-progress: false
     permissions:
       security-events: write
       packages: read
