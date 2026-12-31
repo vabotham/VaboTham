@@ -119,15 +119,30 @@ class WindowsDesktopIntegrationTest {
     fun realHkcuRegistrationReadbackOnWindows() {
         if (DesktopOs.detect() != DesktopOs.Windows) return
         val dir = Files.createTempDirectory("vabotham-win-uri-real").toFile()
+        val commands = mutableListOf<String>()
+        val realRunner: (List<String>) -> WindowsDesktopIntegration.CommandResult = { args ->
+            val process = ProcessBuilder(args).redirectErrorStream(true).start()
+            process.outputStream.close()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            val exit = process.waitFor()
+            commands += "exit=$exit args=$args output=${output.trim()}"
+            WindowsDesktopIntegration.CommandResult(exit, output)
+        }
         try {
             val packaged = File(dir, "VaboTham.exe").apply { writeText("x") }
-            val result = WindowsDesktopIntegration.ensureUriHandlerRegistered(currentCommand = packaged.absolutePath)
+            val result = WindowsDesktopIntegration.ensureUriHandlerRegistered(
+                currentCommand = packaged.absolutePath,
+                commandRunner = realRunner,
+            )
             assertTrue(
                 result == UriRegistrationResult.Registered || result == UriRegistrationResult.AlreadyRegistered,
-                "unexpected result: $result",
+                "unexpected result: $result commands=$commands",
             )
-            val query = WindowsDesktopIntegration.ensureUriHandlerRegistered(currentCommand = packaged.absolutePath)
-            assertEquals(UriRegistrationResult.AlreadyRegistered, query)
+            val query = WindowsDesktopIntegration.ensureUriHandlerRegistered(
+                currentCommand = packaged.absolutePath,
+                commandRunner = realRunner,
+            )
+            assertEquals(UriRegistrationResult.AlreadyRegistered, query, "commands=$commands")
         } finally {
             val process = ProcessBuilder("reg.exe", "delete", "HKCU\\Software\\Classes\\vabotham", "/f")
                 .redirectErrorStream(true)
