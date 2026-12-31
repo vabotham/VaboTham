@@ -45,15 +45,15 @@ internal object WindowsDesktopIntegration {
             val launcherPath = resolveLauncherPath(currentCommand, fileChecker) ?: return UriRegistrationResult.SkippedDevRun
             val command = registryCommand(launcherPath) ?: return UriRegistrationResult.Failed
 
-            val existing = commandRunner(listOf("reg", "query", COMMAND_KEY, "/ve"))
+            val existing = commandRunner(listOf("reg.exe", "query", COMMAND_KEY, "/ve"))
             if (existing.exitCode == 0 && parseRegString(existing.output, "(Default)")?.trim() == command) {
                 return UriRegistrationResult.AlreadyRegistered
             }
 
             val writes = listOf(
-                listOf("reg", "add", ROOT_KEY, "/ve", "/d", "URL:vabotham Protocol", "/f"),
-                listOf("reg", "add", ROOT_KEY, "/v", "URL Protocol", "/d", "", "/f"),
-                listOf("reg", "add", COMMAND_KEY, "/ve", "/d", command, "/f"),
+                listOf("reg.exe", "add", ROOT_KEY, "/ve", "/d", "URL:vabotham Protocol", "/f"),
+                listOf("reg.exe", "add", ROOT_KEY, "/v", "URL Protocol", "/f"),
+                listOf("reg.exe", "add", COMMAND_KEY, "/ve", "/d", command, "/f"),
             )
             for (args in writes) {
                 val result = commandRunner(args)

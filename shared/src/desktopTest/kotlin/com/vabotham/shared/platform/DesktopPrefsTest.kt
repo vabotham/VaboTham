@@ -14,7 +14,7 @@ class DesktopPrefsTest {
         val dir = Files.createTempDirectory("vabotham-prefs").toFile()
         try {
             val env = mapOf("XDG_CONFIG_HOME" to dir.absolutePath)
-            val prefs = DesktopPrefs(env)
+            val prefs = DesktopPrefs(env, os = DesktopOs.Linux)
             assertEquals(ThemeMode.System, prefs.loadThemeMode())
             assertNull(prefs.loadLanguageTag())
 
@@ -74,7 +74,7 @@ class DesktopPrefsTest {
             val legacyFile = java.io.File(legacyDir, "vabotham/prefs.properties")
             legacyFile.parentFile.mkdirs()
             legacyFile.writeText("theme_mode=dark\nlanguage_tag=fr\n")
-            val legacy = DesktopPrefs(env(legacyDir, cacheFreshDir))
+            val legacy = DesktopPrefs(env(legacyDir, cacheFreshDir), os = DesktopOs.Linux)
             legacy.migrateLegacyNotificationConsentIfNeeded()
             assertTrue(legacy.loadNotificationsEnabled())
             assertFalse(legacy.loadConsentPromptSeen())
@@ -82,7 +82,7 @@ class DesktopPrefsTest {
             val focusFile = java.io.File(focusOnlyDir, "vabotham/prefs.properties")
             focusFile.parentFile.mkdirs()
             focusFile.writeText("focus_daily_goal_minutes=120\n")
-            val focusOnly = DesktopPrefs(env(focusOnlyDir, cacheFreshDir))
+            val focusOnly = DesktopPrefs(env(focusOnlyDir, cacheFreshDir), os = DesktopOs.Linux)
             focusOnly.migrateLegacyNotificationConsentIfNeeded()
             assertTrue(focusOnly.loadNotificationsEnabled())
 
@@ -90,11 +90,11 @@ class DesktopPrefsTest {
                 parentFile.mkdirs()
                 writeText("{}")
             }
-            val cacheLegacy = DesktopPrefs(env(cacheLegacyConfigDir, cacheLegacyDir))
+            val cacheLegacy = DesktopPrefs(env(cacheLegacyConfigDir, cacheLegacyDir), os = DesktopOs.Linux)
             cacheLegacy.migrateLegacyNotificationConsentIfNeeded()
             assertTrue(cacheLegacy.loadNotificationsEnabled())
 
-            val fresh = DesktopPrefs(env(freshDir, cacheFreshIsolatedDir))
+            val fresh = DesktopPrefs(env(freshDir, cacheFreshIsolatedDir), os = DesktopOs.Linux)
             fresh.migrateLegacyNotificationConsentIfNeeded()
             assertFalse(fresh.loadNotificationsEnabled())
 
@@ -124,6 +124,7 @@ class DesktopPrefsTest {
                     "XDG_CONFIG_HOME" to dir.absolutePath,
                     "XDG_CACHE_HOME" to cacheDir.absolutePath,
                 ),
+                os = DesktopOs.Linux,
             )
             prefs.migrateLegacyNotificationConsentIfNeeded()
             prefs.saveConsentPromptSeen(true)

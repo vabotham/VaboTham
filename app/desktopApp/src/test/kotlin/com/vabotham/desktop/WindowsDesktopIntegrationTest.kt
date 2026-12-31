@@ -20,14 +20,14 @@ class WindowsDesktopIntegrationTest {
             commands += args
             if (failOn(args)) {
                 WindowsDesktopIntegration.CommandResult(1, "")
-            } else if (args.take(2) == listOf("reg", "query")) {
+            } else if (args.take(2) == listOf("reg.exe", "query")) {
                 if (stored == null) {
                     WindowsDesktopIntegration.CommandResult(1, "")
                 } else {
                     WindowsDesktopIntegration.CommandResult(0, "    (Default)    REG_SZ    $stored\n")
                 }
             } else {
-                if (args.firstOrNull() == "reg" && args.getOrNull(1) == "add" &&
+                if (args.firstOrNull() == "reg.exe" && args.getOrNull(1) == "add" &&
                     args.contains("shell\\open\\command")
                 ) {
                     stored = args.getOrNull(args.indexOf("/d") + 1)
@@ -93,7 +93,7 @@ class WindowsDesktopIntegrationTest {
                 ),
             )
             assertEquals(1, secondCommands.size)
-            assertTrue(secondCommands.single().take(2) == listOf("reg", "query"))
+            assertTrue(secondCommands.single().take(2) == listOf("reg.exe", "query"))
         } finally {
             dir.deleteRecursively()
         }
@@ -129,7 +129,7 @@ class WindowsDesktopIntegrationTest {
             val query = WindowsDesktopIntegration.ensureUriHandlerRegistered(currentCommand = packaged.absolutePath)
             assertEquals(UriRegistrationResult.AlreadyRegistered, query)
         } finally {
-            val process = ProcessBuilder("reg", "delete", "HKCU\\Software\\Classes\\vabotham", "/f")
+            val process = ProcessBuilder("reg.exe", "delete", "HKCU\\Software\\Classes\\vabotham", "/f")
                 .redirectErrorStream(true)
                 .start()
             process.waitFor()
