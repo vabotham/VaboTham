@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.File
+import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 
 /**
@@ -14,6 +15,7 @@ import java.util.concurrent.TimeUnit
 internal object WindowsDesktopIntegration {
     private const val ROOT_KEY = "HKCU\\Software\\Classes\\vabotham"
     private const val COMMAND_KEY = "$ROOT_KEY\\shell\\open\\command"
+    private const val IMPORT_COMMAND_KEY = "HKEY_CURRENT_USER\\Software\\Classes\\vabotham\\shell\\open\\command"
 
     data class CommandResult(val exitCode: Int, val output: String)
 
@@ -50,14 +52,20 @@ internal object WindowsDesktopIntegration {
                 return UriRegistrationResult.AlreadyRegistered
             }
 
-            val writes = listOf(
-                listOf("reg.exe", "add", ROOT_KEY, "/ve", "/d", "URL:vabotham Protocol", "/f"),
-                listOf("reg.exe", "add", ROOT_KEY, "/v", "URL Protocol", "/f"),
-                listOf("reg.exe", "add", COMMAND_KEY, "/ve", "/d", command, "/f"),
-            )
-            for (args in writes) {
-                val result = commandRunner(args)
-                if (result.exitCode != 0) return UriRegistrationResult.Failed
+            val rootDefault = commandRunner(listOf("reg.exe", "add", ROOT_KEY, "/ve", "/d", "URL:vabotham Protocol", "/f"))
+            if (rootDefault.exitCode != 0) return UriRegistrationResult.Failed
+            val urlProtocol = commandRunner(listOf("reg.exe", "add", ROOT_KEY, "/v", "URL Protocol", "/f"))
+            if (urlProtocol.exitCode != 0) return UriRegistrationResult.Failed
+            val commandWrite = commandRunner(listOf("reg.exe", "add", COMMAND_KEY, "/ve", "/d", command, "/f"))
+            if (commandWrite.exitCode != 0) {
+                // Java's Windows command-line quoting treats arguments that start/end with quotes as
+                // pre-quoted, so reg.exe parses embedded quotes in `/d` as syntax. Fall back to a
+                // bounded `reg.exe import` for the quoted command value on that known parser error.
+                val syntaxError = commandWrite.output.contains("Invalid syntax", ignoreCase = true) ||
+                    commandWrite.output.contains("REG ADD /?", ignoreCase = true)
+                if (!syntaxError || !importRegistryCommand(command, commandRunner)) {
+                    return UriRegistrationResult.Failed
+                }
             }
             UriRegistrationResult.Registered
         } catch (_: Exception) {
@@ -91,6 +99,24 @@ internal object WindowsDesktopIntegration {
             if (idx >= 0) return line.substring(idx + "REG_SZ".length).trim()
         }
         return null
+    }
+
+    private fun importRegistryCommand(
+        command: String,
+        commandRunner: (List<String>) -> CommandResult,
+    ): Boolean {
+        var temp: File? = null
+        return try {
+            temp = Files.createTempFile("vabotham-uri-", ".reg").toFile()
+            val escaped = command.replace("\\", "\\\\").replace("\"", "\\\"")
+            val content = "\uFEFFWindows Registry Editor Version 5.00\r\n\r\n[$IMPORT_COMMAND_KEY]\r\n@=\"$escaped\"\r\n"
+            temp.writeText(content, Charsets.UTF_16LE)
+            commandRunner(listOf("reg.exe", "import", temp.absolutePath)).exitCode == 0
+        } catch (_: Exception) {
+            false
+        } finally {
+            try { temp?.delete() } catch (_: Exception) {}
+        }
     }
 
     private fun runCommand(args: List<String>): CommandResult {
