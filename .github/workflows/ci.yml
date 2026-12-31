@@ -75,7 +75,7 @@ jobs:
           python3 tools/dev/check_site.py
           python3 tools/dev/check_agent_docs.py
 
-      - name: Run KMP/Ktor tests, Android checks/APK, Desktop distributable, Web Wasm & server dist
+      - name: Run KMP/Ktor tests, Android checks/APK, Desktop distributable & server dist
         run: |
           ./gradlew \
             :core:jvmTest \
@@ -86,9 +86,46 @@ jobs:
             :app:androidApp:lintDebug \
             :app:androidApp:assembleDebug \
             :app:desktopApp:createDistributable \
-            :app:webApp:compileKotlinWasmJs \
             :server:installDist \
             --no-daemon --console=plain
+
+  web-app-bundle:
+    name: Web App Bundle (Wasm + Brotli)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository (SHA-256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          AUTH="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          fetch_ref() {
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+              fetch --no-tags --depth=1 origin "$1"
+          }
+          if [ -n "${PR_NUMBER}" ]; then
+            # Prefer the PR merge ref, but fall back to the PR head if the PR was merged while CI started.
+            if ! fetch_ref "refs/pull/${PR_NUMBER}/merge"; then
+              if ! fetch_ref "${PR_HEAD_SHA}"; then
+                fetch_ref "refs/pull/${PR_NUMBER}/head"
+              fi
+            fi
+          else
+            fetch_ref "${GITHUB_REF}"
+          fi
+          git checkout --detach FETCH_HEAD
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Build and verify Web App bundle (Wasm + Brotli)
         run: ./tools/dev/build-webapp.sh
@@ -178,7 +215,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Resolve Gradle dependency graph
-        run: ./gradlew dumpResolvedDependencies --no-daemon --console=plain
+        run: ./gradlew dumpResolvedDependencies --no-parallel --no-daemon --console=plain
 
       - name: Query OSV for resolved dependencies
         run: python3 tools/security/osv_scan.py --resolved-deps build/resolved-dependencies.txt
