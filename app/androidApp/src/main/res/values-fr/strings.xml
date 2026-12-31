@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Tâches en retard et du jour, plus minuteur de concentration</string>
+    <string name="widget_agenda_title">Agenda</string>
+    <string name="widget_sign_in">Connectez-vous pour voir les tâches</string>
+    <string name="widget_empty">Rien de prévu aujourd’hui</string>
+    <string name="widget_overdue">En retard</string>
+    <string name="widget_add_card">Ajouter une tâche</string>
+    <string name="widget_refresh">Actualiser</string>
+    <string name="widget_focus_label">Concentration %1$s</string>
+    <string name="widget_focus_paused">Concentration en pause</string>
+</resources>

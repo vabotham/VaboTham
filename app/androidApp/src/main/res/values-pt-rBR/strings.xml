@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Tarefas atrasadas e de hoje, mais cronômetro de foco</string>
+    <string name="widget_agenda_title">Agenda</string>
+    <string name="widget_sign_in">Entre para ver as tarefas</string>
+    <string name="widget_empty">Nada pendente hoje</string>
+    <string name="widget_overdue">Atrasada</string>
+    <string name="widget_add_card">Adicionar tarefa</string>
+    <string name="widget_refresh">Atualizar</string>
+    <string name="widget_focus_label">Foco %1$s</string>
+    <string name="widget_focus_paused">Foco pausado</string>
+</resources>

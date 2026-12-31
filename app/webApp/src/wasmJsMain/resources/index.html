@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0B0D12">
+  <base href="/app/">
+  <title>VaboTham — Web App</title>
+  <meta name="description" content="VaboTham Web App — simple boards, repeating reminders, and focused sessions in your browser.">
+  <link rel="icon" type="image/png" sizes="64x64" href="/app/brand/vabotham_favicon_64.png">
+  <link rel="stylesheet" href="/assets/css/site.css?v=20261231-1">
+  <link rel="stylesheet" href="/app/splash.css">
+  <style>
+    #vabotham-root { position: fixed; inset: 0; width: 100%; height: 100%; }
+    #vabotham-splash { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; margin: 0; overflow: hidden; color: #F0F2F8; background: radial-gradient(circle at 18% 8%, rgba(99, 102, 241, 0.28), transparent 42%), radial-gradient(circle at 86% 92%, rgba(16, 185, 129, 0.18), transparent 40%), linear-gradient(165deg, #1A1840 0%, #11152B 55%, #0B0D14 100%); transition: opacity 220ms ease; }
+    #vabotham-splash::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(199, 210, 254, 0.14) 1px, transparent 1px); background-size: 22px 22px; opacity: 0.8; }
+    .splash-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px; text-align: center; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .splash-mark { width: 72px; height: 72px; border-radius: 20px; box-shadow: 0 24px 60px rgba(99, 102, 241, 0.35); }
+    .splash-name { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.03em; }
+    .splash-tagline { margin: 0; color: #C7D2FE; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+    .splash-copy { margin: 2px 0 0; max-width: 300px; color: #AEB6CC; font-size: 13px; line-height: 1.5; }
+    .splash-progress { width: 132px; height: 4px; margin-top: 6px; overflow: hidden; border-radius: 999px; background: rgba(199, 210, 254, 0.16); }
+    .splash-progress::after { content: ""; display: block; width: 42%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #6366F1, #10B981); animation: splash-slide 1.2s ease-in-out infinite; }
+    #vabotham-splash.is-hidden { opacity: 0; pointer-events: none; }
+    @keyframes splash-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(340%); } }
+    @media (prefers-reduced-motion: reduce) { .splash-progress::after { animation: none; width: 100%; } #vabotham-splash { transition: none; } }
+  </style>
+</head>
+<body>
+  <header id="vabotham-public-header" class="site-header" hidden>
+    <div class="container nav-shell">
+      <a class="brand" href="/" aria-label="VaboTham home">
+        <img class="brand-mark" src="/app/brand/vabotham_icon_rounded.svg" alt="" width="34" height="34">
+        <span class="brand-word">VaboTham</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="/">Home</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="icon-button" type="button" data-app-theme-toggle aria-label="Switch color theme" title="Switch color theme">
+          <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.35l1.41-1.41"></path></svg>
+          <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+  <div id="vabotham-splash" role="status" aria-live="polite">
+    <div class="splash-inner">
+      <img class="splash-mark" src="/app/brand/vabotham_icon_rounded.svg" alt="" width="72" height="72">
+      <p class="splash-name">VaboTham</p>
+      <p class="splash-tagline">Boards · Reminders · Focus</p>
+      <p class="splash-copy">Getting your boards ready…</p>
+      <div class="splash-progress" aria-hidden="true"></div>
+    </div>
+  </div>
+  <div id="vabotham-root"></div>
+  <footer id="vabotham-public-footer" class="onboard-footer" hidden>
+    <span>© 2026 VaboTham</span>
+    <span class="status-links">
+      <a href="/privacy">Privacy Policy</a>
+      <a href="/terms">Terms of Service</a>
+      <a href="/delete-account">Delete Account</a>
+      <a class="footer-icon-link" href="https://github.com/vabotham/VaboTham" rel="noopener noreferrer" aria-label="VaboTham on GitHub" title="VaboTham on GitHub">
+        <svg class="github-icon" viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.76-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+      </a>
+      <a href="mailto:support@vabotham.com">support@vabotham.com</a>
+    </span>
+  </footer>
+  <noscript><p class="splash-noscript">Please enable JavaScript in a modern browser that supports WebAssembly to use VaboTham.</p></noscript>
+  <script src="/app/web-runtime.js"></script>
+  <script src="/app/vabothamWeb.js"></script>
+</body>
+</html>

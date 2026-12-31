@@ -1,0 +1,23 @@
+{
+  "name": "VaboTham",
+  "short_name": "VaboTham",
+  "description": "Simple boards, repeating reminders, and a calm focus timer.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0D12",
+  "theme_color": "#6366F1",
+  "icons": [
+    {
+      "src": "/assets/brand/vabotham_logo_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/brand/vabotham_favicon_64.png",
+      "sizes": "64x64",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

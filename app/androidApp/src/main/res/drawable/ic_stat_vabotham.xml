@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VaboTham Concept 1 monochrome notification icon -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.065"
+        android:scaleY="0.065"
+        android:translateX="-4.64"
+        android:translateY="-4.64">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M 240.25 327.11 L 332.07 123.08 A 12.00 12.00 0 0 1 343.01 116.00 L 398.69 116.00 A 12.00 12.00 0 0 1 409.63 132.92 L 293.90 390.10 A 10.00 10.00 0 0 1 284.78 396.00 L 271.25 396.00 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M 102.37 202.92 A 12.00 12.00 0 0 1 113.31 186.00 L 168.99 186.00 A 12.00 12.00 0 0 1 179.93 193.08 L 240.25 327.11 L 271.25 396.00 L 197.01 396.00 A 12.00 12.00 0 0 1 186.07 388.92 Z" />
+    </group>
+</vector>

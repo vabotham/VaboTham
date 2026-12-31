@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">अतिदेय और आज के कार्य तथा सक्रिय फ़ोकस टाइमर</string>
+    <string name="widget_agenda_title">एजेंडा</string>
+    <string name="widget_sign_in">कार्य देखने के लिए साइन इन करें</string>
+    <string name="widget_empty">आज कुछ भी देय नहीं</string>
+    <string name="widget_overdue">अतिदेय</string>
+    <string name="widget_add_card">कार्य जोड़ें</string>
+    <string name="widget_refresh">रीफ़्रेश</string>
+    <string name="widget_focus_label">फ़ोकस %1$s</string>
+    <string name="widget_focus_paused">फ़ोकस पॉज़</string>
+</resources>

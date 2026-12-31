@@ -1,0 +1,23 @@
+/app/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://clerk.vabotham.com https://challenges.cloudflare.com https://*.protect.clerk.com; style-src 'self' 'sha256-bFd16xQS5vnNMoqRbVLL50eoaK8wtYqhN3vA1roIga4=' 'sha256-Hm/tualSbYtFIS/krGDX1T6/lqsNMaVM5uCgDTlC8o4=' https://clerk.vabotham.com; img-src 'self' data: https://clerk.vabotham.com https://img.clerk.com; font-src 'self' data: https://clerk.vabotham.com https://fonts.gstatic.com; connect-src 'self' https://api.vabotham.com https://clerk.vabotham.com https://accounts.vabotham.com https://challenges.cloudflare.com https://*.protect.clerk.com:* https://fonts.gstatic.com; frame-src https://clerk.vabotham.com https://accounts.vabotham.com https://challenges.cloudflare.com https://*.protect.clerk.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cache-Control: no-cache
+
+/app/*.wasm
+  Cache-Control: public, max-age=31536000, immutable
+
+/app/brand/*
+  Cache-Control: public, max-age=86400
+
+/app/composeResources/*
+  Cache-Control: no-cache
+
+/app/vabothamWeb.js
+  Cache-Control: no-cache
+
+/app/splash.css
+  Cache-Control: no-cache

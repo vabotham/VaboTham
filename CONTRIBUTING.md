@@ -1,0 +1,42 @@
+# Contributing to VaboTham
+
+Thank you for your interest in contributing! Please read the guidelines below before opening a pull request.
+
+## Before You Start
+
+1. Read the root [`AGENTS.md`](AGENTS.md) for the always-on contract, quick checks, contextual doc dispatch, and mandatory skill triggers (nested `AGENTS.md` files also apply inside `server/`, `app/androidApp/`, `web/`, and `app/webApp/`).
+2. Consult the relevant sections of [`.llm/DEV.md`](.llm/DEV.md), [`.llm/FEATURE.md`](.llm/FEATURE.md), and [`.llm/ARCH.md`](.llm/ARCH.md) on demand (use [`.llm/AGENTS.md`](.llm/AGENTS.md) as the section map and boundary reference); use the matching skill in [`.agents/skills/`](.agents/skills/) for repeatable workflows.
+3. Work from a feature branch (never push directly to `main`), follow [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), and use [GitHub Discussions](https://github.com/vabotham/VaboTham/discussions) for questions or design ideas.
+
+## Scope & Review Policy
+
+VaboTham aims to stay calm, focused, and maintainable across Web, Android, and Linux Desktop. Opening an issue or pull request does not guarantee implementation or acceptance:
+
+- **Discuss larger changes first:** Before working on a new feature, UI redesign, or API/schema change, open an issue or start a thread in [GitHub Discussions (Ideas)](https://github.com/vabotham/VaboTham/discussions/categories/ideas) to confirm it fits VaboTham's scope and design direction.
+- **Small fixes welcome directly:** Clear bug fixes, documentation updates, and translation fixes can go straight to a PR.
+- **Product & quality bar:** Pull requests must preserve existing UX contracts ([`.llm/FEATURE.md`](.llm/FEATURE.md)), 9-locale parity, and verification gates (`DEV-Q1`). Changes that fall outside the project's scope or add excessive maintenance overhead may be closed without merging.
+- **Review cadence:** Issues and PRs are reviewed as maintainer capacity allows; thank you for your patience.
+
+## Key Rules
+
+- **No secrets in git:** Never commit `.env` files, keystores, API keys, webhook URLs, or personal PII.
+- **No hardcoded fallback endpoints:** Missing Clerk or server configuration must fail loudly (`DEV-C1`).
+- **Official Material Symbols Rounded only:** New icons must use Material Symbols Rounded vector drawables via `KntIcons` rather than adding `material-icons-extended` (`DEV-ICON1`).
+- **Localization parity:** Any UI copy change must update English and all 8 translated locales (`es`, `zh-rCN`, `hi`, `fr`, `pt-rBR`, `th`, `bn`, `ja`) in `shared/src/commonMain/composeResources/` and pass `python3 tools/parity/i18n_parity.py`.
+- **Agent docs & skills:** `.llm/` reference docs use headings, tables, diagrams, or bullets only (zero prose paragraphs, `DEV-DOC1`); root `AGENTS.md` holds always-on rules and triggers; repeatable procedures live in `.agents/skills/<id>/SKILL.md` (`DEV-DOC2`).
+
+## Local Verification Before Pushing
+
+Run the checks relevant to your change locally before pushing:
+
+```bash
+git diff --check
+python3 tools/parity/i18n_parity.py
+python3 tools/dev/check_site.py
+./gradlew :core:jvmTest :shared:desktopTest :server:test --no-daemon --console=plain
+./gradlew :app:androidApp:testDebugUnitTest :app:androidApp:lintDebug --no-daemon --console=plain
+```
+
+## License
+
+By contributing to VaboTham, you agree that your contributions will be licensed under the **GNU Affero General Public License v3.0 or later** ([`LICENSE`](LICENSE)) with the Android linking permission described in [`NOTICE`](NOTICE).

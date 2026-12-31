@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VaboTham Concept 1 (Folded Ribbon V-Check) scaled into the 66dp adaptive icon safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.16"
+        android:scaleY="0.16"
+        android:translateX="13.04"
+        android:translateY="13.04">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M 240.25 327.11 L 332.07 123.08 A 12.00 12.00 0 0 1 343.01 116.00 L 398.69 116.00 A 12.00 12.00 0 0 1 409.63 132.92 L 293.90 390.10 A 10.00 10.00 0 0 1 284.78 396.00 L 271.25 396.00 Z" />
+        <path
+            android:fillColor="#C7D2FE"
+            android:pathData="M 240.25 327.11 L 250.25 304.89 L 291.25 396.00 L 271.25 396.00 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M 102.37 202.92 A 12.00 12.00 0 0 1 113.31 186.00 L 168.99 186.00 A 12.00 12.00 0 0 1 179.93 193.08 L 240.25 327.11 L 271.25 396.00 L 197.01 396.00 A 12.00 12.00 0 0 1 186.07 388.92 Z" />
+    </group>
+</vector>

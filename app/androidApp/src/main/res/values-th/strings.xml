@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">งานเกินกำหนดและวันนี้ พร้อมตัวจับเวลาโฟกัส</string>
+    <string name="widget_agenda_title">กำหนดการ</string>
+    <string name="widget_sign_in">ลงชื่อเข้าใช้เพื่อดูงาน</string>
+    <string name="widget_empty">วันนี้ไม่มีงานที่ครบกำหนด</string>
+    <string name="widget_overdue">เกินกำหนด</string>
+    <string name="widget_add_card">เพิ่มงาน</string>
+    <string name="widget_refresh">รีเฟรช</string>
+    <string name="widget_focus_label">โฟกัส %1$s</string>
+    <string name="widget_focus_paused">โฟกัสหยุดชั่วคราว</string>
+</resources>

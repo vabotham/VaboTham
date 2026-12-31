@@ -1,0 +1,361 @@
+#!/usr/bin/env python3
+"""Static integrity checks for web/site."""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urlsplit
+
+ROOT = Path(__file__).resolve().parents[2]
+SITE = ROOT / "web" / "site"
+REQUIRED_ROUTES = {
+    "/": SITE / "index.html",
+    "/privacy": SITE / "privacy" / "index.html",
+    "/terms": SITE / "terms" / "index.html",
+    "/delete-account": SITE / "delete-account" / "index.html",
+}
+EXPECTED_PAGES = list(REQUIRED_ROUTES.values()) + [SITE / "404.html"]
+FORBIDDEN_PLACEHOLDERS = (
+    "example.com",
+    "placeholder",
+    "your-domain",
+    "TODO",
+    "FIXME",
+    "lorem ipsum",
+)
+FORBIDDEN_HOMEPAGE = (".wasm", "skiko", "composeApp.js", "vabothamWeb.js", "app.vabotham.com/api")
+FORBIDDEN_CUSTOMER_JARGON = (
+    "v1.0",
+    "kotlin",
+    "wasm",
+    "compose desktop",
+    "glance home-screen",
+    "glance widget",
+    "2-tier rail",
+    "sync_rev",
+    "delta sync",
+    "over sse",
+    "api.vabotham.com/health",
+    "api health",
+    "mcp",
+    "wip limit",
+    "telemetry",
+    "mockups",
+    "month-end clamping",
+    "foreground focus",
+    "fallback fonts",
+    "json",
+    "vision board",
+)
+
+
+class PageParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.ids: set[str] = set()
+        self.links: list[tuple[str, str, str]] = []
+        self.inline_scripts: list[str] = []
+        self.inline_styles: list[str] = []
+        self.meta: dict[str, str] = {}
+        self.landmark_links: dict[str, list[str]] = {"main": [], "header": [], "footer": []}
+        self.text_parts: list[str] = []
+        self.customer_text_parts: list[str] = []
+        self._landmark_stack: list[str] = []
+        self._in_script = False
+        self._script_has_src = False
+        self._script_buffer = ""
+        self._in_style = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attr = {k: v or "" for k, v in attrs}
+        if "id" in attr:
+            self.ids.add(attr["id"])
+        if "style" in attr:
+            self.inline_styles.append(f"tag:{tag}")
+        if tag in {"main", "header", "footer"}:
+            self._landmark_stack.append(tag)
+        if tag in {"a", "link", "script", "img"}:
+            key = "src" if tag in {"script", "img"} else "href"
+            if key in attr:
+                self.links.append((tag, key, attr[key]))
+                if tag == "a":
+                    for lm in self._landmark_stack:
+                        self.landmark_links[lm].append(attr[key].strip())
+        for text_attr in ("alt", "title", "aria-label"):
+            if attr.get(text_attr, "").strip():
+                self.customer_text_parts.append(attr[text_attr])
+        if tag == "meta":
+            name = attr.get("name") or attr.get("property") or ""
+            content = attr.get("content", "")
+            if name:
+                self.meta[name.lower()] = content
+            if content.strip():
+                self.customer_text_parts.append(content)
+        if tag == "script":
+            self._in_script = True
+            self._script_has_src = "src" in attr and bool(attr["src"])
+            self._script_buffer = ""
+        if tag == "style":
+            self._in_style = True
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in {"main", "header", "footer"} and tag in self._landmark_stack:
+            for idx in range(len(self._landmark_stack) - 1, -1, -1):
+                if self._landmark_stack[idx] == tag:
+                    del self._landmark_stack[idx]
+                    break
+        if tag == "script":
+            if self._in_script and not self._script_has_src and self._script_buffer.strip():
+                self.inline_scripts.append(self._script_buffer.strip()[:80])
+            self._in_script = False
+            self._script_buffer = ""
+        if tag == "style":
+            self._in_style = False
+
+    def handle_data(self, data: str) -> None:
+        if self._in_script:
+            self._script_buffer += data
+        elif self._in_style and data.strip():
+            self.inline_styles.append("style-tag")
+        elif data.strip():
+            self.text_parts.append(data)
+
+
+def resolve_route(path: str) -> Path | None:
+    clean = urlsplit(path).path
+    if clean == "/":
+        return SITE / "index.html"
+    if clean.endswith("/"):
+        candidate = SITE / clean.strip("/") / "index.html"
+        if candidate.exists():
+            return candidate
+        return None
+    file_candidate = SITE / clean.lstrip("/")
+    if file_candidate.is_file():
+        return file_candidate
+    dir_candidate = SITE / clean.lstrip("/") / "index.html"
+    if dir_candidate.is_file():
+        return dir_candidate
+    return None
+
+
+def is_mounted_external_route(path: str) -> bool:
+    clean = urlsplit(path).path
+    return clean == "/app" or clean.startswith("/app/")
+
+
+def main() -> int:
+    errors: list[str] = []
+    pages: dict[Path, PageParser] = {}
+    for page in EXPECTED_PAGES:
+        if not page.is_file():
+            errors.append(f"missing page: {page.relative_to(ROOT)}")
+            continue
+        parser = PageParser()
+        text = page.read_text(encoding="utf-8")
+        parser.feed(text)
+        pages[page] = parser
+        if not parser.meta.get("description") and page.name == "index.html" and "404" not in page.name:
+            errors.append(f"missing meta description: {page.relative_to(ROOT)}")
+        if parser.inline_scripts:
+            errors.append(f"inline script violates CSP in {page.relative_to(ROOT)}: {parser.inline_scripts}")
+        if parser.inline_styles:
+            errors.append(f"inline style violates CSP in {page.relative_to(ROOT)}: {parser.inline_styles[:3]}")
+        if "style=" in text:
+            errors.append(f"style attribute violates CSP in {page.relative_to(ROOT)}")
+
+    for route, expected in REQUIRED_ROUTES.items():
+        if resolve_route(route) != expected:
+            errors.append(f"route {route} does not resolve to {expected.relative_to(ROOT)}")
+
+    all_ids = {page: parser.ids for page, parser in pages.items()}
+    for page, parser in pages.items():
+        page_text = page.read_text(encoding="utf-8")
+        for forbidden in FORBIDDEN_PLACEHOLDERS:
+            if forbidden.lower() in page_text.lower():
+                errors.append(f"forbidden placeholder '{forbidden}' in {page.relative_to(ROOT)}")
+        lowered = page_text.lower()
+        for jargon in FORBIDDEN_CUSTOMER_JARGON:
+            if jargon in lowered:
+                errors.append(f"customer-facing page must not expose internal/dev jargon '{jargon}' in {page.relative_to(ROOT)}")
+        if page == SITE / "index.html":
+            for forbidden in FORBIDDEN_HOMEPAGE:
+                if forbidden.lower() in page_text.lower():
+                    errors.append(f"homepage must not load app runtime '{forbidden}'")
+        for tag, key, raw in parser.links:
+            link = raw.strip()
+            if not link or link.startswith(("#", "mailto:", "tel:", "data:", "javascript:")):
+                if link.startswith("#") and link[1:] and link[1:] not in parser.ids:
+                    errors.append(f"broken in-page anchor {link} in {page.relative_to(ROOT)}")
+                continue
+            parts = urlsplit(link)
+            if parts.scheme in {"http", "https"}:
+                if parts.netloc == "vabotham.com":
+                    target_path = parts.path or "/"
+                    anchor = parts.fragment
+                    target = resolve_route(target_path)
+                    if target is None and not (tag == "a" and is_mounted_external_route(target_path)):
+                        errors.append(f"broken internal URL {link} in {page.relative_to(ROOT)}")
+                    elif target is not None and anchor and anchor not in all_ids.get(target, set()):
+                        errors.append(f"broken anchor {link} in {page.relative_to(ROOT)}")
+                continue
+            if parts.scheme or link.startswith("//"):
+                continue
+            target = resolve_route(parts.path)
+            if target is None:
+                if not (tag == "a" and is_mounted_external_route(parts.path)):
+                    errors.append(f"broken local link {link} in {page.relative_to(ROOT)}")
+                continue
+            if parts.fragment and parts.fragment not in all_ids.get(target, set()):
+                errors.append(f"broken anchor {link} in {page.relative_to(ROOT)}")
+            if tag == "script" and parts.path.endswith(".js") and not target.is_file():
+                errors.append(f"missing script {link} in {page.relative_to(ROOT)}")
+
+    css = (SITE / "assets" / "css" / "site.css").read_text(encoding="utf-8")
+    if re.search(r"@import|https?://|url\(\s*['\"]?https?://", css):
+        errors.append("site CSS must not load external resources")
+    for asset in ("assets/js/site.js", "assets/js/theme-init.js", "assets/css/site.css", "_headers", "robots.txt", "sitemap.xml", "site.webmanifest"):
+        if not (SITE / asset).is_file():
+            errors.append(f"missing site asset: {asset}")
+    try:
+        manifest_text = (SITE / "site.webmanifest").read_text(encoding="utf-8")
+        json.loads(manifest_text)
+        if "vision board" in manifest_text.lower():
+            errors.append("site.webmanifest must not mention 'vision board'")
+    except Exception as exc:  # noqa: BLE001
+        errors.append(f"invalid site.webmanifest: {exc}")
+
+    privacy = (SITE / "privacy" / "index.html").read_text(encoding="utf-8").lower()
+    for needle in ("clerk", "railway", "united states", "google fonts", "cookies", "notifications", "consent", "troubleshooting", "portability", "object", "support@vabotham.com", "do not sell", "delete your account", "settings → data → export your data", "export requests"):
+        if needle not in privacy:
+            errors.append(f"privacy policy missing required disclosure: {needle}")
+    for tech_detail in ("postgresql", "clerk.vabotham.com", "accounts.vabotham.com", "cloudfront", "amazon web services"):
+        if tech_detail in privacy:
+            errors.append(f"privacy policy must not expose internal tech detail '{tech_detail}'")
+    region_match = re.search(r"\b[a-z]{2}-[a-z]+\d+-[a-z0-9]+\b", privacy)
+    if region_match is not None:
+        errors.append(f"privacy policy must not expose internal region id '{region_match.group(0)}'")
+    terms = (SITE / "terms" / "index.html").read_text(encoding="utf-8").lower()
+    for needle in ("13 years", "16", "governing law", "limitation of liability", "support@vabotham.com", "acceptable use", "settings → data → export your data"):
+        if needle not in terms:
+            errors.append(f"terms page missing required section: {needle}")
+    for terms_vendor in ("postgresql", "clerk.vabotham.com", "accounts.vabotham.com", "railway", "amazon web services"):
+        if terms_vendor in terms:
+            errors.append(f"terms page must not expose internal vendor/infra detail '{terms_vendor}'")
+    delete = (SITE / "delete-account" / "index.html").read_text(encoding="utf-8").lower()
+    for needle in ("settings", "delete", "boards", "lists", "tasks", "checklists", "tags", "reminders", "focus", "sign-in account", "30 days", "support@vabotham.com", "export your data", "export request history"):
+        if needle not in delete:
+            errors.append(f"delete-account page missing required disclosure: {needle}")
+    for raw_table in ("checklist_items", "focus_sessions", "card_tags", "postgresql"):
+        if raw_table in delete:
+            errors.append(f"delete-account page must not expose raw dev term '{raw_table}'")
+    for page_path, page_parser in pages.items():
+        visible_text = " ".join(page_parser.text_parts + page_parser.customer_text_parts).lower()
+        for legacy_word in ("lane", "lanes", "card", "cards", "label", "labels", "workspace", "workspaces", "sprint", "sprints", "scrubbed"):
+            if re.search(rf"\b{legacy_word}\b", visible_text):
+                errors.append(f"site page should avoid legacy/internal term '{legacy_word}' in {page_path.relative_to(ROOT)}")
+
+    homepage_parser = pages.get(SITE / "index.html")
+    if homepage_parser is not None:
+        if "/app/" not in homepage_parser.landmark_links["main"]:
+            errors.append("homepage must include '/app/' CTA inside <main>")
+        if "/app/" in homepage_parser.landmark_links["footer"]:
+            errors.append("homepage footer should not duplicate '/app/' CTA")
+        homepage_text = " ".join(homepage_parser.text_parts).lower()
+        for needle in ("personal task organizer", "sign in with email", "google"):
+            if needle not in homepage_text:
+                errors.append(f"homepage missing clear app/sign-in description: {needle}")
+        img_srcs = {raw for tag, _, raw in homepage_parser.links if tag == "img"}
+        for shot in (
+            "/assets/img/vabotham-desktop-board.webp",
+            "/assets/img/vabotham-desktop-agenda.webp",
+            "/assets/img/vabotham-desktop-focus.webp",
+            "/assets/img/vabotham-desktop-insights.webp",
+            "/assets/img/vabotham-desktop-task-detail.webp",
+            "/assets/img/vabotham-android-board.webp",
+        ):
+            if shot not in img_srcs:
+                errors.append(f"homepage missing real app screenshot: {shot}")
+    for needle in ("google api services user data policy", "limited use"):
+        if needle not in privacy:
+            errors.append(f"privacy policy missing Google Limited Use disclosure: {needle}")
+    if "non-consensual intimate imagery" not in terms or "ncii" not in terms or "google api terms" not in terms:
+        errors.append("terms page acceptable use must explicitly prohibit non-consensual intimate imagery (NCII) and Google API violations")
+    privacy_ids = all_ids.get(SITE / "privacy" / "index.html", set())
+    terms_ids = all_ids.get(SITE / "terms" / "index.html", set())
+    if "google-data" not in privacy_ids:
+        errors.append("privacy page missing #google-data anchor")
+    if "acceptable" not in terms_ids:
+        errors.append("terms page missing #acceptable anchor")
+    if homepage_parser is not None:
+        homepage_text = " ".join(homepage_parser.text_parts).lower()
+        for overclaim in ("peak focus hours", "weekly completion totals", "nested checklists", "peak productivity hours"):
+            if overclaim in homepage_text:
+                errors.append(f"homepage must not advertise unshipped/removed capability '{overclaim}'")
+    for legal_path in (SITE / "privacy" / "index.html", SITE / "terms" / "index.html", SITE / "delete-account" / "index.html"):
+        legal_parser = pages.get(legal_path)
+        if legal_parser is not None and "/app/" not in legal_parser.landmark_links["header"]:
+            errors.append(f"legal page header must include '/app/' CTA in {legal_path.relative_to(ROOT)}")
+    for page_path, page_parser in pages.items():
+        page_text = page_path.read_text(encoding="utf-8")
+        if "https://github.com/vabotham/VaboTham" not in page_parser.landmark_links["footer"]:
+            errors.append(f"site footer must link to 'https://github.com/vabotham/VaboTham' in {page_path.relative_to(ROOT)}")
+        footer_links = set(page_parser.landmark_links["footer"])
+        for required_footer in ("/privacy", "/terms", "/delete-account", "mailto:support@vabotham.com"):
+            if required_footer not in footer_links:
+                errors.append(f"site footer must link to '{required_footer}' in {page_path.relative_to(ROOT)}")
+        header_links = page_parser.landmark_links["header"]
+        if "/app/" not in header_links:
+            errors.append(f"site header must include the '/app/' CTA in {page_path.relative_to(ROOT)}")
+        for link in header_links:
+            header_path = urlsplit(link).path.rstrip("/") or "/"
+            if header_path in ("/privacy", "/terms"):
+                errors.append(f"header must not link to privacy/terms (footer only) in {page_path.relative_to(ROOT)}")
+        if 'class="footer-icon-link"' not in page_text or 'aria-label="VaboTham on GitHub"' not in page_text:
+            errors.append(f"site footer must include accessible icon-only GitHub link in {page_path.relative_to(ROOT)}")
+        if 'class="github-icon" viewBox="0 0 16 16" width="18" height="18" fill="currentColor"' not in page_text:
+            errors.append(f"site footer must use canonical 16x16 18px GitHub SVG in {page_path.relative_to(ROOT)}")
+        if ">Source code<" in page_text:
+            errors.append(f"site footer must not show visible 'Source code' text in {page_path.relative_to(ROOT)}")
+        for tag, key, raw in page_parser.links:
+            if "github.com" in raw.lower() and (tag != "a" or key != "href" or raw.strip() != "https://github.com/vabotham/VaboTham"):
+                errors.append(f"non-canonical github.com reference '{raw}' in {page_path.relative_to(ROOT)}")
+        for lm in ("header", "main"):
+            for link in page_parser.landmark_links[lm]:
+                if "github.com" in link.lower():
+                    errors.append(f"github.com link '{link}' must stay in footer only in {page_path.relative_to(ROOT)}")
+
+    asset_versions: set[str] = set()
+    for page, parser in pages.items():
+        for tag, _, raw in parser.links:
+            if tag in {"link", "script"} and any(a in raw for a in ("site.css", "site.js", "theme-init.js")):
+                qs = urlsplit(raw).query
+                asset_versions.add(qs)
+    if len(asset_versions) != 1 or "" in asset_versions:
+        errors.append(f"inconsistent or missing asset cache-bust versions across site pages: {sorted(asset_versions)}")
+
+    site_headers = (SITE / "_headers").read_text(encoding="utf-8") if (SITE / "_headers").is_file() else ""
+    root_hdr = re.search(r"(?m)^/\*\s*\n((?:[ \t]+.*\n?)*)", site_headers)
+    if not root_hdr or not re.search(r"(?m)^[ \t]*Cache-Control:[ \t]*no-cache[ \t]*$", root_hdr.group(1)):
+        errors.append("web/site/_headers /* must default to Cache-Control: no-cache")
+    caddyfile = ROOT / "web" / "Caddyfile"
+    if caddyfile.is_file():
+        caddy_text = caddyfile.read_text(encoding="utf-8")
+        if 'header @site_dynamic Cache-Control "no-cache"' not in caddy_text:
+            errors.append('web/Caddyfile must set header @site_dynamic Cache-Control "no-cache"')
+
+    if errors:
+        print("SITE CHECK FAILED:", file=sys.stderr)
+        for error in errors:
+            print(f" - {error}", file=sys.stderr)
+        return 1
+    print(f"SITE CHECK OK: {len(pages)} HTML pages, legal routes, CSP-safe scripts/styles, internal links, manifest")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

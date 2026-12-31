@@ -1,0 +1,39 @@
+# Secrets & local env (NEVER commit)
+.env
+.env.*
+!.env.example
+
+# Local SQLite databases
+*.db
+*.db-shm
+*.db-wal
+
+# Python tool caches (parity/security/cutover scripts)
+__pycache__/
+*.pyc
+
+# Root KMP / Gradle build artifacts
+.gradle/
+.kotlin/
+/build/
+/app/*/build/
+/core/build/
+/shared/build/
+/server/build/
+local.properties
+
+# Android / Gradle signing files
+*.jks
+*.keystore
+keystore.properties
+
+# OS / Editor
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Arch packaging build artifacts
+packaging/arch/src/
+packaging/arch/pkg/
+packaging/arch/*.pkg.tar.*

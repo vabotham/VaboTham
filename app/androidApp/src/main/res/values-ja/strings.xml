@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">期限切れ・今日のタスクとフォーカス状況</string>
+    <string name="widget_agenda_title">予定</string>
+    <string name="widget_sign_in">ログインしてタスクを表示</string>
+    <string name="widget_empty">今日の予定はありません</string>
+    <string name="widget_overdue">期限切れ</string>
+    <string name="widget_add_card">タスクを追加</string>
+    <string name="widget_refresh">更新</string>
+    <string name="widget_focus_label">フォーカス %1$s</string>
+    <string name="widget_focus_paused">一時停止中</string>
+</resources>

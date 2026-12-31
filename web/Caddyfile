@@ -1,0 +1,115 @@
+{
+	auto_https off
+	admin off
+}
+
+:{$PORT:8080} {
+	encode zstd gzip
+
+	route {
+		@health path /healthz
+		handle @health {
+			respond "ok" 200
+		}
+
+		@internal path /_headers /_redirects /app/_headers /app/_redirects
+		handle @internal {
+			respond 404
+		}
+
+		@app_root_q {
+			path /app
+			expression {query} != ""
+		}
+		handle @app_root_q {
+			redir * /app/?{query} 308
+		}
+
+		@app_root path /app
+		handle @app_root {
+			redir * /app/ 308
+		}
+
+		handle_path /app/* {
+			root * /srv/webapp
+			header {
+				Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://clerk.vabotham.com https://challenges.cloudflare.com https://*.protect.clerk.com; style-src 'self' 'sha256-bFd16xQS5vnNMoqRbVLL50eoaK8wtYqhN3vA1roIga4=' 'sha256-Hm/tualSbYtFIS/krGDX1T6/lqsNMaVM5uCgDTlC8o4=' https://clerk.vabotham.com; img-src 'self' data: https://clerk.vabotham.com https://img.clerk.com; font-src 'self' data: https://clerk.vabotham.com https://fonts.gstatic.com; connect-src 'self' https://api.vabotham.com https://clerk.vabotham.com https://accounts.vabotham.com https://challenges.cloudflare.com https://*.protect.clerk.com:* https://fonts.gstatic.com; frame-src https://clerk.vabotham.com https://accounts.vabotham.com https://challenges.cloudflare.com https://*.protect.clerk.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+				Referrer-Policy "strict-origin-when-cross-origin"
+				X-Content-Type-Options "nosniff"
+				X-Frame-Options "DENY"
+				Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+				Strict-Transport-Security "max-age=31536000; includeSubDomains"
+			}
+			@webapp_wasm {
+				path /*.wasm
+				file
+			}
+			@webapp_brand {
+				path /brand/*
+				file
+			}
+			@webapp_static path /*.wasm /*.js /*.css /brand/* /composeResources/*
+			handle @webapp_static {
+				header @webapp_wasm Cache-Control "public, max-age=31536000, immutable"
+				header @webapp_brand Cache-Control "public, max-age=86400"
+				@webapp_unhashed {
+					not path /*.wasm
+					not path /brand/*
+				}
+				header @webapp_unhashed Cache-Control "no-cache"
+				try_files {path} =404
+				file_server {
+					precompressed br gzip
+				}
+			}
+			handle {
+				header Cache-Control "no-cache"
+				try_files {path} /index.html
+				file_server {
+					precompressed br gzip
+				}
+			}
+		}
+
+		handle {
+			root * /srv/site
+			header {
+				Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+				Referrer-Policy "strict-origin-when-cross-origin"
+				X-Content-Type-Options "nosniff"
+				X-Frame-Options "DENY"
+				Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+				Strict-Transport-Security "max-age=31536000; includeSubDomains"
+			}
+			@site_static_media {
+				path /assets/brand/* /assets/img/*
+				file
+			}
+			@site_dynamic {
+				not path /assets/brand/* /assets/img/*
+			}
+			header @site_static_media Cache-Control "public, max-age=86400"
+			header @site_dynamic Cache-Control "no-cache"
+			try_files {path} {path}/index.html =404
+			file_server
+		}
+	}
+
+	handle_errors {
+		@site_404 expression {err.status_code} == 404
+		handle @site_404 {
+			root * /srv/site
+			header {
+				Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+				Referrer-Policy "strict-origin-when-cross-origin"
+				X-Content-Type-Options "nosniff"
+				X-Frame-Options "DENY"
+				Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+				Strict-Transport-Security "max-age=31536000; includeSubDomains"
+				Cache-Control "no-cache"
+			}
+			rewrite * /404.html
+			file_server
+		}
+	}
+}

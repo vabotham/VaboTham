@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">逾期和今日任务以及当前专注计时器</string>
+    <string name="widget_agenda_title">议程</string>
+    <string name="widget_sign_in">登录以查看任务</string>
+    <string name="widget_empty">今天没有待办任务</string>
+    <string name="widget_overdue">逾期</string>
+    <string name="widget_add_card">添加任务</string>
+    <string name="widget_refresh">刷新</string>
+    <string name="widget_focus_label">专注 %1$s</string>
+    <string name="widget_focus_paused">专注已暂停</string>
+</resources>

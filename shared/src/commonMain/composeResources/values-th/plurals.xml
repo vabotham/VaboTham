@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cards_count">
+        <item quantity="other">%1$d งาน</item>
+    </plurals>
+    <plurals name="cards_tap_expand">
+        <item quantity="other">%1$d งาน · แตะเพื่อขยาย</item>
+    </plurals>
+    <plurals name="emoji_search_results">
+        <item quantity="other">%1$d ผลลัพธ์สำหรับ &quot;%2$s&quot;</item>
+    </plurals>
+    <plurals name="focus_sessions_synced">
+        <item quantity="other">ซิงก์เซสชันโฟกัสที่บันทึกออฟไลน์แล้ว %1$d รายการ</item>
+    </plurals>
+    <plurals name="focus_task_sessions">
+        <item quantity="other">%1$d เซสชัน</item>
+    </plurals>
+    <plurals name="focus_heatmap_active_days_label">
+        <item quantity="other">วันที่มีกิจกรรม</item>
+    </plurals>
+    <plurals name="focus_heatmap_day_sessions">
+        <item quantity="other">%1$d เซสชันเมื่อ %2$s</item>
+    </plurals>
+</resources>

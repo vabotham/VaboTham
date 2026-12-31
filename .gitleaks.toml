@@ -1,0 +1,19 @@
+title = "VaboTham gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Verified non-secret CI Clerk publishable key placeholder"
+regexes = [
+  '''^pk_test_Y2ktcGxhY2Vob2xkZXIuY2xlcmsuYWNjb3VudHMuZGV2JA$''',
+]
+
+[[allowlists]]
+description = "Fake log-redaction and Valkey backplane test fixtures"
+regexes = [
+  '''^eyJhbGciOiJSUzI1NiJ9\.eyJzdWIiOiJ1c2VyXzEifQ\.c2lnbmF0dXJl$''',
+  '''^ultraSecretPass123$''',
+  '''^sk_live_abcdef123456$''',
+  '''^0123456789abcdef0123456789abcdef$''',
+]

@@ -1,0 +1,32 @@
+# VCS & local docs/scripts
+.git
+.github
+.llm
+*.md
+**/__pycache__
+**/*.pyc
+
+# Secrets & local env (NEVER enter Docker build context)
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Non-server clients & build artifacts
+uploads
+.gradle
+.kotlin
+build
+**/build
+local.properties
+*.jks
+*.keystore
+
+# Local databases & editor files
+*.db
+*.db-shm
+*.db-wal
+*.swp
+.DS_Store
+.idea
+.vscode

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">মেয়াদোত্তীর্ণ ও আজকের কাজ এবং ফোকাস টাইমার</string>
+    <string name="widget_agenda_title">এজেন্ডা</string>
+    <string name="widget_sign_in">কাজ দেখতে সাইন ইন করুন</string>
+    <string name="widget_empty">আজ কোনো নির্ধারিত কাজ নেই</string>
+    <string name="widget_overdue">মেয়াদোত্তীর্ণ</string>
+    <string name="widget_add_card">কাজ যোগ করুন</string>
+    <string name="widget_refresh">রিফ্রেশ</string>
+    <string name="widget_focus_label">ফোকাস %1$s</string>
+    <string name="widget_focus_paused">ফোকাস বিরতি</string>
+</resources>

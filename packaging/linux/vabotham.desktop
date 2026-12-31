@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=VaboTham
+Comment=Simple boards, repeating reminders, and focus timer
+Exec=vabotham %u
+Icon=vabotham
+Terminal=false
+Categories=Office;ProjectManagement;
+MimeType=x-scheme-handler/vabotham;
+StartupWMClass=com-vabotham-desktop-MainKt

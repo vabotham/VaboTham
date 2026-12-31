@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_description">Tareas vencidas y de hoy, más temporizador de enfoque</string>
+    <string name="widget_agenda_title">Agenda</string>
+    <string name="widget_sign_in">Inicia sesión para ver tareas</string>
+    <string name="widget_empty">Nada pendiente hoy</string>
+    <string name="widget_overdue">Vencida</string>
+    <string name="widget_add_card">Agregar tarea</string>
+    <string name="widget_refresh">Actualizar</string>
+    <string name="widget_focus_label">Enfoque %1$s</string>
+    <string name="widget_focus_paused">Enfoque en pausa</string>
+</resources>

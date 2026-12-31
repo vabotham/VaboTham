@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VaboTham Light Mode tokens (synced with .llm/FEATURE.md) -->
+<resources>
+    <color name="knt_bg">#F5F7FA</color>
+    <color name="knt_surface">#FFFFFF</color>
+    <color name="knt_surface_alt">#F0F2F7</color>
+    <color name="knt_lane_bg">#EDF0F5</color>
+    <color name="knt_card_bg">#FFFFFF</color>
+    <color name="knt_border">#DFE3EB</color>
+    <color name="knt_text_primary">#111827</color>
+    <color name="knt_text_secondary">#4B5563</color>
+    <color name="knt_accent">#6366F1</color>
+    <color name="knt_accent_soft">#EEF2FF</color>
+    <color name="knt_danger">#EF4444</color>
+    <color name="knt_warning">#F59E0B</color>
+    <color name="knt_success">#10B981</color>
+    <color name="knt_done_card_bg">#F0FDF7</color>
+    <color name="knt_done_card_border">#A7F3D0</color>
+</resources>

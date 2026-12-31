@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cards_count">
+        <item quantity="other">%1$d件のタスク</item>
+    </plurals>
+    <plurals name="cards_tap_expand">
+        <item quantity="other">%1$d件のタスク · タップして展開</item>
+    </plurals>
+    <plurals name="emoji_search_results">
+        <item quantity="other">「%2$s」の検索結果 %1$d件</item>
+    </plurals>
+    <plurals name="focus_sessions_synced">
+        <item quantity="other">オフラインで保存した%1$d件のフォーカスセッションを同期しました</item>
+    </plurals>
+    <plurals name="focus_task_sessions">
+        <item quantity="other">%1$d セッション</item>
+    </plurals>
+    <plurals name="focus_heatmap_active_days_label">
+        <item quantity="other">アクティブ日</item>
+    </plurals>
+    <plurals name="focus_heatmap_day_sessions">
+        <item quantity="other">%2$s に %1$d セッション</item>
+    </plurals>
+</resources>

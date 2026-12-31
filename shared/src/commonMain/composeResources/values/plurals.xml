@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cards_count">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
+    <plurals name="cards_tap_expand">
+        <item quantity="one">%1$d task · Tap to expand</item>
+        <item quantity="other">%1$d tasks · Tap to expand</item>
+    </plurals>
+    <plurals name="emoji_search_results">
+
+        <item quantity="one">%1$d result for &quot;%2$s&quot;</item>
+        <item quantity="other">%1$d results for &quot;%2$s&quot;</item>
+    </plurals>
+    <plurals name="focus_sessions_synced">
+        <item quantity="one">Synced %1$d offline focus session</item>
+        <item quantity="other">Synced %1$d offline focus sessions</item>
+    </plurals>
+    <plurals name="focus_task_sessions">
+        <item quantity="one">%1$d session</item>
+        <item quantity="other">%1$d sessions</item>
+    </plurals>
+    <plurals name="focus_heatmap_active_days_label">
+        <item quantity="one">active day</item>
+        <item quantity="other">active days</item>
+    </plurals>
+    <plurals name="focus_heatmap_day_sessions">
+        <item quantity="one">%1$d session on %2$s</item>
+        <item quantity="other">%1$d sessions on %2$s</item>
+    </plurals>
+</resources>

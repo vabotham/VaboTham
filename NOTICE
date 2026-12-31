@@ -1,0 +1,30 @@
+VaboTham Notice & Additional Permissions
+========================================
+
+VaboTham is licensed under the GNU Affero General Public License v3.0 or later
+(AGPL-3.0-or-later). See the verbatim text in `LICENSE`.
+
+Additional Permission under GNU AGPL version 3 section 7 (Android dependencies)
+-------------------------------------------------------------------------------
+
+As a special exception, the copyright holders of VaboTham give you permission to
+link and distribute the Android client (`app/androidApp`) with non-free platform
+and authentication SDK libraries required to build and run on Android (including
+the Android SDK libraries licensed under the Android Software Development Kit
+License, Google Play Services client libraries, and the Clerk Android SDK), even
+where those binary libraries are distributed under non-AGPL terms. You must obey
+the GNU AGPLv3 in all respects for all code used other than those libraries. If
+you modify VaboTham, you may extend this exception to your version of the code,
+but you are not obligated to do so.
+
+Third-Party Font and Data Notices
+---------------------------------
+
+- Desktop fallback fonts (`shared/src/desktopMain/composeResources/font/`) use
+  Noto Sans Thai, Noto Sans Bengali, and Noto Sans Devanagari under the SIL Open
+  Font License 1.1 (`tools/licenses/ofl-1.1.txt`).
+- Built-in emoji search metadata (`EmojiCatalog.kt`) includes Unicode CLDR
+  annotations licensed under the Unicode License V3 (`tools/licenses/unicode-3.0.txt`).
+- Complete dependency license metadata for client distributions is generated via
+  `./gradlew generateOssLicenses` and viewable inside the app under
+  **Settings -> About -> Open-source licenses**.

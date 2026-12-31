@@ -1,0 +1,391 @@
+name: CI
+
+# Runs on pull requests, pushes to main, and manual dispatch.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Explicit non-secret CI build config (DEV-C1: app/* build.gradle.kts has zero fallbacks).
+env:
+  VABOTHAM_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktcGxhY2Vob2xkZXIuY2xlcmsuYWNjb3VudHMuZGV2JA
+  VABOTHAM_API_BASE_URL: https://ci.invalid
+  VABOTHAM_ACCOUNT_PORTAL_URL: https://accounts.ci.invalid
+  VABOTHAM_SERVER_URL: https://ci.invalid
+  CLERK_ISSUER: https://clerk.ci.invalid
+  CLERK_CLIENT_ID: ci-desktop-client
+  CLERK_ACCOUNT_PORTAL_URL: https://accounts.ci.invalid
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kmp-tests:
+    name: KMP / Ktor Tests & Builds (JDK 25)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository (SHA-256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          AUTH="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          fetch_ref() {
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+              fetch --no-tags --depth=1 origin "$1"
+          }
+          if [ -n "${PR_NUMBER}" ]; then
+            # Prefer the PR merge ref, but fall back to the PR head if the PR was merged while CI started.
+            if ! fetch_ref "refs/pull/${PR_NUMBER}/merge"; then
+              if ! fetch_ref "${PR_HEAD_SHA}"; then
+                fetch_ref "refs/pull/${PR_NUMBER}/head"
+              fi
+            fi
+          else
+            fetch_ref "${GITHUB_REF}"
+          fi
+          git checkout --detach FETCH_HEAD
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install Android platform 37.1
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" > /dev/null
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Verify i18n, site, and agent-doc checks
+        run: |
+          python3 tools/parity/i18n_parity.py
+          python3 tools/dev/check_site.py
+          python3 tools/dev/check_agent_docs.py
+
+      - name: Run KMP/Ktor tests, Android checks/APK, Desktop distributable, Web Wasm & server dist
+        run: |
+          ./gradlew \
+            :core:jvmTest \
+            :shared:desktopTest \
+            :server:test \
+            :app:desktopApp:test \
+            :app:androidApp:testDebugUnitTest \
+            :app:androidApp:lintDebug \
+            :app:androidApp:assembleDebug \
+            :app:desktopApp:createDistributable \
+            :app:webApp:compileKotlinWasmJs \
+            :server:installDist \
+            --no-daemon --console=plain
+
+      - name: Build and verify Web App bundle (Wasm + Brotli)
+        run: ./tools/dev/build-webapp.sh
+
+  docker-server:
+    name: Server Docker Build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository (SHA-256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          AUTH="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          fetch_ref() {
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+              fetch --no-tags --depth=1 origin "$1"
+          }
+          if [ -n "${PR_NUMBER}" ]; then
+            # Prefer the PR merge ref, but fall back to the PR head if the PR was merged while CI started.
+            if ! fetch_ref "refs/pull/${PR_NUMBER}/merge"; then
+              if ! fetch_ref "${PR_HEAD_SHA}"; then
+                fetch_ref "refs/pull/${PR_NUMBER}/head"
+              fi
+            fi
+          else
+            fetch_ref "${GITHUB_REF}"
+          fi
+          git checkout --detach FETCH_HEAD
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build Ktor server image (no push)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: server/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'type=gha,mode=max' || '' }}
+
+  security-scan:
+    name: Dependency CVE Scan (OSV)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository (SHA-256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          AUTH="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          fetch_ref() {
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+              fetch --no-tags --depth=1 origin "$1"
+          }
+          if [ -n "${PR_NUMBER}" ]; then
+            # Prefer the PR merge ref, but fall back to the PR head if the PR was merged while CI started.
+            if ! fetch_ref "refs/pull/${PR_NUMBER}/merge"; then
+              if ! fetch_ref "${PR_HEAD_SHA}"; then
+                fetch_ref "refs/pull/${PR_NUMBER}/head"
+              fi
+            fi
+          else
+            fetch_ref "${GITHUB_REF}"
+          fi
+          git checkout --detach FETCH_HEAD
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install Android platform 37.1
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" > /dev/null
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Resolve Gradle dependency graph
+        run: ./gradlew dumpResolvedDependencies --no-daemon --console=plain
+
+      - name: Query OSV for resolved dependencies
+        run: python3 tools/security/osv_scan.py --resolved-deps build/resolved-dependencies.txt
+
+  parity-ktor:
+    name: Contract Parity (Golden Baseline)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: parity
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout repository (SHA-256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          AUTH="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          fetch_ref() {
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+              fetch --no-tags --depth=1 origin "$1"
+          }
+          if [ -n "${PR_NUMBER}" ]; then
+            # Prefer the PR merge ref, but fall back to the PR head if the PR was merged while CI started.
+            if ! fetch_ref "refs/pull/${PR_NUMBER}/merge"; then
+              if ! fetch_ref "${PR_HEAD_SHA}"; then
+                fetch_ref "refs/pull/${PR_NUMBER}/head"
+              fi
+            fi
+          else
+            fetch_ref "${GITHUB_REF}"
+          fi
+          git checkout --detach FETCH_HEAD
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install Android platform 37.1
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" > /dev/null
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build Ktor server distribution
+        run: ./gradlew :server:installDist --no-daemon --console=plain
+
+      - name: Run contract parity vs frozen golden baseline
+        run: |
+          python3 tools/parity/contract_parity.py \
+            --server-bin server/build/install/server/bin/server \
+            --db-url postgresql://postgres:postgres@127.0.0.1:5432/parity \
+            --baseline tools/parity/baseline.json
+
+  valkey-integration:
+    name: Valkey Backplane Integration
+    runs-on: ubuntu-24.04
+    services:
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout repository (SHA-256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          AUTH="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          fetch_ref() {
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+              fetch --no-tags --depth=1 origin "$1"
+          }
+          if [ -n "${PR_NUMBER}" ]; then
+            if ! fetch_ref "refs/pull/${PR_NUMBER}/merge"; then
+              if ! fetch_ref "${PR_HEAD_SHA}"; then
+                fetch_ref "refs/pull/${PR_NUMBER}/head"
+              fi
+            fi
+          else
+            fetch_ref "${GITHUB_REF}"
+          fi
+          git checkout --detach FETCH_HEAD
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Run Valkey Jedis/Lua/PubSub integration tests
+        env:
+          VALKEY_TEST_URL: redis://127.0.0.1:6379
+        run: ./gradlew :server:test --tests 'com.vabotham.server.valkey.*' --no-daemon --console=plain
+
+  backup-restore:
+    name: Postgres Backup & Restore
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: source
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d source"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout repository (SHA-256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          AUTH="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          fetch_ref() {
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+              fetch --no-tags --depth=1 origin "$1"
+          }
+          if [ -n "${PR_NUMBER}" ]; then
+            if ! fetch_ref "refs/pull/${PR_NUMBER}/merge"; then
+              if ! fetch_ref "${PR_HEAD_SHA}"; then
+                fetch_ref "refs/pull/${PR_NUMBER}/head"
+              fi
+            fi
+          else
+            fetch_ref "${GITHUB_REF}"
+          fi
+          git checkout --detach FETCH_HEAD
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build server distribution
+        run: ./gradlew :server:installDist --no-daemon --console=plain
+
+      - name: Validate backup scripts
+        run: bash -n tools/backup/backup.sh tools/backup/restore.sh tools/backup/verify-restore.sh tools/backup/test-backup-restore.sh
+
+      - name: Build backup image
+        run: docker build -f tools/backup/Dockerfile -t vabotham-backup .
+
+      - name: Start S3Mock
+        run: |
+          docker run -d --name vabotham-backup-s3mock -p 9090:9090 \
+            -e COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS=backup-test-bucket \
+            adobe/s3mock:5.2.3
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:9090/favicon.ico >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "S3Mock did not become healthy" >&2
+          exit 1
+
+      - name: Run backup/restore integration test
+        env:
+          S3_ENDPOINT: http://127.0.0.1:9090
+          S3_BUCKET: backup-test-bucket
+          S3_FORCE_PATH_STYLE: "true"
+          AWS_DEFAULT_REGION: us-east-1
+          AWS_ACCESS_KEY_ID: test-access-key
+          AWS_SECRET_ACCESS_KEY: test-secret-key
+        run: ./tools/backup/test-backup-restore.sh
+
+      - name: Stop S3Mock
+        if: always()
+        run: docker rm -f vabotham-backup-s3mock || true

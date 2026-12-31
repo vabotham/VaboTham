@@ -1,0 +1,45 @@
+# Maintainer: VaboTham <support@vabotham.com>
+pkgname=vabotham
+pkgver=0.1.17
+pkgrel=1
+pkgdesc='Simple boards, repeating reminders, and focus timer'
+arch=('x86_64')
+url='https://github.com/vabotham/VaboTham'
+license=('AGPL-3.0-or-later' 'OFL-1.1' 'Unicode-3.0')
+depends=('gtk3' 'libsecret' 'libnotify' 'libxtst' 'xdg-utils' 'hicolor-icon-theme' 'desktop-file-utils' 'noto-fonts-cjk')
+optdepends=('noto-fonts-emoji: Color emoji rendering')
+makedepends=('java-environment=25')
+# Local source tree build (run from packaging/arch inside the repo).
+source=()
+sha256sums=()
+
+build() {
+  if [[ "${VABOTHAM_SKIP_GRADLE_BUILD:-0}" == "1" ]]; then
+    return 0
+  fi
+  local repo="${startdir}/../.."
+  cd "${repo}"
+  ./gradlew :app:desktopApp:createDistributable --no-daemon --console=plain
+}
+
+package() {
+  local repo="${startdir}/../.."
+  local appdir="${repo}/app/desktopApp/build/compose/binaries/main/app/VaboTham"
+  install -d "${pkgdir}/opt/vabotham" "${pkgdir}/usr/bin"
+  install -d "${pkgdir}/usr/share/applications"
+  install -d "${pkgdir}/usr/share/icons/hicolor/scalable/apps"
+  cp -a "${appdir}/." "${pkgdir}/opt/vabotham/"
+  ln -s /opt/vabotham/bin/VaboTham "${pkgdir}/usr/bin/vabotham"
+  install -Dm644 "${repo}/packaging/linux/vabotham.desktop" \
+    "${pkgdir}/usr/share/applications/vabotham.desktop"
+  install -Dm644 "${repo}/packaging/linux/vabotham.svg" \
+    "${pkgdir}/usr/share/icons/hicolor/scalable/apps/vabotham.svg"
+  install -Dm644 "${repo}/LICENSE" \
+    "${pkgdir}/usr/share/licenses/vabotham/LICENSE"
+  install -Dm644 "${repo}/NOTICE" \
+    "${pkgdir}/usr/share/licenses/vabotham/NOTICE"
+  install -Dm644 "${repo}/tools/licenses/ofl-1.1.txt" \
+    "${pkgdir}/usr/share/licenses/vabotham/OFL-1.1.txt"
+  install -Dm644 "${repo}/tools/licenses/unicode-3.0.txt" \
+    "${pkgdir}/usr/share/licenses/vabotham/UNICODE-3.0.txt"
+}
