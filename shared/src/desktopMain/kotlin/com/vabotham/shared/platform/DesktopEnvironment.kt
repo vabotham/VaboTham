@@ -23,7 +23,8 @@ class DesktopPaths(
     userHome: String = System.getProperty("user.home", ""),
     tmpDir: String = System.getProperty("java.io.tmpdir", ""),
 ) {
-    private val home: String = userHome.trim()
+    private val userHomeValue: String = userHome.trim()
+    private val linuxHome: String = env["HOME"]?.takeIf { it.isNotBlank() }?.trim() ?: userHomeValue
     private val tmp: String = tmpDir.trim().ifEmpty { "." }
 
     val configDir: File
@@ -46,13 +47,13 @@ class DesktopPaths(
         when (os) {
             DesktopOs.Linux -> {
                 val configBase = env["XDG_CONFIG_HOME"]?.takeIf { it.isNotBlank() }
-                    ?: (if (home.isNotEmpty()) File(home, ".config").path else tmp)
+                    ?: (if (linuxHome.isNotEmpty()) File(linuxHome, ".config").path else tmp)
                 val cacheBase = env["XDG_CACHE_HOME"]?.takeIf { it.isNotBlank() }
-                    ?: (if (home.isNotEmpty()) File(home, ".cache").path else tmp)
+                    ?: (if (linuxHome.isNotEmpty()) File(linuxHome, ".cache").path else tmp)
                 val stateBase = env["XDG_STATE_HOME"]?.takeIf { it.isNotBlank() }
-                    ?: (if (home.isNotEmpty()) File(home, ".local/state").path else tmp)
+                    ?: (if (linuxHome.isNotEmpty()) File(linuxHome, ".local/state").path else tmp)
                 val runtimeBase = env["XDG_RUNTIME_DIR"]?.takeIf { it.isNotBlank() }
-                    ?: cacheBase
+                    ?: (if (linuxHome.isNotEmpty()) File(linuxHome, ".cache").path else tmp)
                 configDir = File(configBase, "vabotham")
                 cacheRootDir = File(cacheBase, "vabotham")
                 stateDir = File(stateBase, "vabotham")
@@ -60,9 +61,9 @@ class DesktopPaths(
             }
             DesktopOs.Windows -> {
                 val configBase = env["APPDATA"]?.takeIf { it.isNotBlank() }
-                    ?: home.ifEmpty { tmp }
+                    ?: userHomeValue.ifEmpty { tmp }
                 val localBase = env["LOCALAPPDATA"]?.takeIf { it.isNotBlank() }
-                    ?: home.ifEmpty { tmp }
+                    ?: userHomeValue.ifEmpty { tmp }
                 configDir = File(configBase, "VaboTham")
                 cacheRootDir = File(localBase, "VaboTham")
                 stateDir = cacheRootDir

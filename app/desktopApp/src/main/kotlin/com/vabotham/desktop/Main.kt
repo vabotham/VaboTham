@@ -79,7 +79,15 @@ import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
 import kotlin.system.exitProcess
 
-private fun showUnresponsiveInstanceWarning() {
+private fun showUnresponsiveInstanceWarning(os: DesktopOs) {
+    try {
+        val prefs = DesktopPrefs(os = os)
+        val savedLanguage = prefs.loadLanguageTag()?.takeIf { SupportedLocales.contains(it) }
+        if (savedLanguage != null) {
+            Locale.setDefault(Locale.forLanguageTag(savedLanguage))
+        }
+    } catch (_: Exception) {
+    }
     val copy = try {
         runBlocking { loadInstanceUnresponsiveCopy() }
     } catch (_: Exception) {
@@ -105,7 +113,7 @@ fun main(args: Array<String>) {
     when (singleInstance.launch(startupDeepLink)) {
         SingleInstanceOutcome.Forwarded -> return
         SingleInstanceOutcome.ExistingInstanceUnresponsive -> {
-            showUnresponsiveInstanceWarning()
+            showUnresponsiveInstanceWarning(os)
             exitProcess(1)
         }
         SingleInstanceOutcome.Primary -> Unit

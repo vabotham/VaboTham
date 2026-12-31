@@ -181,18 +181,15 @@ jobs:
         run: |
           set -euo pipefail
           APP=app/desktopApp/build/compose/binaries/main/app/VaboTham
-          EXE_LAUNCHER="$(find "$APP" -maxdepth 2 -type f -name 'VaboTham.exe' | head -n1)"
-          test -n "$EXE_LAUNCHER"
+          test -f "$APP/VaboTham.exe"
           for f in LICENSE NOTICE OFL-1.1.txt UNICODE-3.0.txt; do
-            found="$(find "$APP" -type f -name "$f" | head -n1)"
-            if [ -z "$found" ]; then
-              echo "Missing packaged resource $f under $APP" >&2
+            test -f "$APP/app/resources/$f" || {
+              echo "Missing packaged resource $f at $APP/app/resources/$f" >&2
               exit 1
-            fi
-            echo "Packaged resource: $found"
+            }
+            echo "Packaged resource: $APP/app/resources/$f"
           done
-          RUNTIME_LEGAL="$(find "$APP" -type d -path '*/runtime/legal/java.base' | head -n1)"
-          test -n "$RUNTIME_LEGAL"
+          test -d "$APP/runtime/legal/java.base"
           grep -F '"net.java.dev.jna:jna"' \
             shared/build/generated/ossLicenses/kotlin/com/vabotham/shared/licenses/OssLicenses.kt >/dev/null
           MSI="$(find app/desktopApp/build/compose/binaries/main/msi -maxdepth 1 -type f -name '*.msi' | head -n1)"

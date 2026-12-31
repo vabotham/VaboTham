@@ -7,6 +7,20 @@ import kotlin.test.assertTrue
 
 class DesktopTrayTest {
     @Test
+    fun notifierReportsUnavailableWithoutInstalledTray() {
+        val controller = DesktopTrayController(
+            onShow = {},
+            onOpenAgenda = {},
+            onToggleFocusPause = {},
+            onQuit = {},
+        )
+        val notifier = TrayDesktopNotifier()
+        assertFalse(notifier.notify("Title", "Body", false))
+        notifier.controller = controller
+        assertFalse(notifier.notify("Title", "Body", true))
+    }
+
+    @Test
     fun windowsTrayOnlyRequiresNonHeadlessAwtSupport() {
         assertTrue(
             DesktopTrayController.canUseSystemTray(

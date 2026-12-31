@@ -59,4 +59,47 @@ class SecretStoreTest {
             store.clear(key)
         }
     }
+
+    @Test
+    fun secretToolReadDistinguishesFoundMissingAndUnavailable() {
+        fun result(vararg steps: SecretToolCommandResult): SecretReadResult {
+            var index = 0
+            return readSecretToolResult("access_token") { _, _ ->
+                steps.getOrElse(index++) { SecretToolCommandResult.Completed(1, "") }
+            }
+        }
+        val found = result(SecretToolCommandResult.Completed(0, "schema-token"))
+        assertIs<SecretReadResult.Found>(found)
+        assertEquals("schema-token", found.value)
+
+        val legacy = result(
+            SecretToolCommandResult.Completed(1, ""),
+            SecretToolCommandResult.Completed(0, "legacy-token"),
+        )
+        assertIs<SecretReadResult.Found>(legacy)
+        assertEquals("legacy-token", legacy.value)
+
+        assertIs<SecretReadResult.Missing>(
+            result(
+                SecretToolCommandResult.Completed(1, ""),
+                SecretToolCommandResult.Completed(1, ""),
+            ),
+        )
+        assertIs<SecretReadResult.Unavailable>(result(SecretToolCommandResult.Failed))
+        assertIs<SecretReadResult.Unavailable>(
+            result(
+                SecretToolCommandResult.Completed(1, ""),
+                SecretToolCommandResult.Failed,
+            ),
+        )
+        assertIs<SecretReadResult.Unavailable>(
+            result(SecretToolCommandResult.Completed(2, "dbus error")),
+        )
+        assertIs<SecretReadResult.Unavailable>(
+            result(
+                SecretToolCommandResult.Completed(1, ""),
+                SecretToolCommandResult.Completed(2, "error"),
+            ),
+        )
+    }
 }

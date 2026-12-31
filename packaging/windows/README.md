@@ -40,7 +40,7 @@ Release asset names:
 
 - `upgradeUuid` is fixed (`201bd254-d8d6-4ce9-be72-0fdd973b8c2a`) so MSI upgrades replace the previous version; never change it.
 - Per-user install (`perUserInstall = true`), no directory chooser (`dirChooser = false`), Start menu group `VaboTham`, and `vabotham.ico` (16–256px multi-size) generated from the brand master.
-- Installer license page uses `packaging/windows/LICENSE.txt`; packaged app resources include `LICENSE`, `NOTICE`, `OFL-1.1.txt`, and `UNICODE-3.0.txt` at `lib/app/resources/` (staged by `syncAppResources`, exposed as `compose.application.resources.dir`), alongside JDK `lib/runtime/legal/*` notices and generated OSS licenses.
+- Installer license page uses `packaging/windows/LICENSE.txt`; the packaged Windows app image places `LICENSE`, `NOTICE`, `OFL-1.1.txt`, and `UNICODE-3.0.txt` at `app/resources/` (staged by `syncAppResources`, exposed as `compose.application.resources.dir`), alongside JDK `runtime/legal/*` notices and generated OSS licenses. (Linux app-image layouts use `lib/app/resources/` and `lib/runtime/legal/`.)
 - JNA (`net.java.dev.jna:jna` and `jna-platform` `5.19.1`) powers Windows Credential Manager and `SystemParametersInfoW`; its POM dual-license is resolved by electing Apache-2.0 in `generateOssLicenses`.
 
 ## Runtime Data and Integration
@@ -87,10 +87,8 @@ On a Windows 11 x64 machine or VM, verify before a public release:
 3. Check tray/close-to-tray behavior, notifications, all nine languages/fonts, file import/export dialogs, and uninstall/upgrade behavior.
 4. Confirm installed resources include `LICENSE`, `NOTICE`, `OFL-1.1.txt`, `UNICODE-3.0.txt`, and `runtime/legal` notices.
 
-## WinGet (after the first minisign-signed Windows release)
+## Current Distribution Status
 
-The WinGet identifier is `VaboTham.VaboTham` (confirm availability with `winget search`). Generate manifests after the first release with `wingetcreate new <msi-url>` or manually under `manifests/v/VaboTham/VaboTham/<version>/` (version, installer, locale). Use Publisher `VaboTham`, License `AGPL-3.0-or-later`, Homepage `https://vabotham.com`, `Architecture: x64`, `Scope: user`, `InstallerType: wix` (or `msi` as tested), silent switches verified on the actual installer, `InstallerUrl` pointing to the release MSI, and `InstallerSha256` from `SHA256SUMS.txt`. Run `winget validate --manifest <dir>` and `winget install --manifest <dir>` on Windows 11 before opening a PR to `microsoft/winget-pkgs`. WinGet does not replace minisign/Authenticode status.
-
-## Microsoft Store / MSIX (later track)
-
-The Store/MSIX package is a separate later track and is not part of this packaging build. It requires a Partner Center identity, an `AppxManifest.xml` matching reserved names, `uap:Protocol Name="vabotham"` deep-link declaration, and Store signing; it does not replace direct MSI/EXE signing.
+- **Direct downloads:** GitHub Releases provide the minisign-signed and provenance-attested MSI/EXE installers (Authenticode-unsigned currently).
+- **WinGet:** no WinGet manifest is currently published.
+- **Microsoft Store / MSIX:** no Store/MSIX package is currently available.

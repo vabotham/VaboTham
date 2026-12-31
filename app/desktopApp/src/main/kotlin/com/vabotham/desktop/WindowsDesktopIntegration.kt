@@ -20,7 +20,16 @@ internal object WindowsDesktopIntegration {
     fun ensureUriHandlerRegisteredAsync(scope: CoroutineScope) {
         scope.launch(Dispatchers.IO) {
             try {
-                ensureUriHandlerRegistered()
+                when (ensureUriHandlerRegistered()) {
+                    UriRegistrationResult.SkippedDevRun -> System.err.println(
+                        "VaboTham dev run: vabotham:// URI handler was not registered; " +
+                            "register the launcher manually before testing browser sign-in.",
+                    )
+                    UriRegistrationResult.Failed -> System.err.println(
+                        "VaboTham could not register the vabotham:// URI handler; browser sign-in will be blocked until it is registered.",
+                    )
+                    UriRegistrationResult.Registered, UriRegistrationResult.AlreadyRegistered -> Unit
+                }
             } catch (_: Exception) {
             }
         }

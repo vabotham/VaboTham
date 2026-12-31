@@ -486,18 +486,15 @@ jobs:
             :app:desktopApp:packageExe \
             --no-daemon --console=plain
           APP=app/desktopApp/build/compose/binaries/main/app/VaboTham
-          EXE_LAUNCHER="$(find "$APP" -maxdepth 2 -type f -name 'VaboTham.exe' | head -n1)"
-          test -n "$EXE_LAUNCHER"
+          test -f "$APP/VaboTham.exe"
           for f in LICENSE NOTICE OFL-1.1.txt UNICODE-3.0.txt; do
-            found="$(find "$APP" -type f -name "$f" | head -n1)"
-            if [ -z "$found" ]; then
-              echo "Missing packaged resource $f under $APP" >&2
+            test -f "$APP/app/resources/$f" || {
+              echo "Missing packaged resource $f at $APP/app/resources/$f" >&2
               exit 1
-            fi
-            echo "Packaged resource: $found"
+            }
+            echo "Packaged resource: $APP/app/resources/$f"
           done
-          RUNTIME_LEGAL="$(find "$APP" -type d -path '*/runtime/legal/java.base' | head -n1)"
-          test -n "$RUNTIME_LEGAL"
+          test -d "$APP/runtime/legal/java.base"
           grep -F '"net.java.dev.jna:jna"' \
             shared/build/generated/ossLicenses/kotlin/com/vabotham/shared/licenses/OssLicenses.kt >/dev/null
           MSI="$(find app/desktopApp/build/compose/binaries/main/msi -maxdepth 1 -type f -name '*.msi' | head -n1)"
@@ -528,6 +525,18 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - name: Checkout repository (SHA-256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          AUTH="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+            fetch --no-tags --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse --show-object-format)" = "sha256"
+
       - name: Download Android, Linux, and Windows artifacts
         uses: actions/download-artifact@v8
         with:
@@ -550,8 +559,9 @@ jobs:
               exit 1
             fi
           fi
-          existing_release="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" 2>/dev/null || true)"
-          if [ -n "${existing_release}" ] && [ "$(printf '%s' "${existing_release}" | jq -r '.draft')" != "true" ]; then
+          releases_json="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            | jq -s --arg tag "${TAG}" 'add // [] | map(select(.tag_name == $tag))')"
+          if printf '%s' "${releases_json}" | jq -e 'any(.[]; .draft != true)' >/dev/null 2>&1; then
             echo "Refusing to modify existing published release ${TAG}; create a new version/tag instead." >&2
             exit 1
           fi
@@ -659,16 +669,19 @@ jobs:
         run: |
           set -euo pipefail
           TAG="v${VERSION_NAME}"
-          existing_release="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" 2>/dev/null || true)"
-          if [ -n "${existing_release}" ]; then
-            if [ "$(printf '%s' "${existing_release}" | jq -r '.draft')" != "true" ]; then
-              echo "Refusing to modify existing published release ${TAG}; create a new version/tag instead." >&2
-              exit 1
+          releases_json="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            | jq -s --arg tag "${TAG}" 'add // [] | map(select(.tag_name == $tag))')"
+          if printf '%s' "${releases_json}" | jq -e 'any(.[]; .draft != true)' >/dev/null 2>&1; then
+            echo "Refusing to modify existing published release ${TAG}; create a new version/tag instead." >&2
+            exit 1
+          fi
+          while IFS= read -r release_id; do
+            if [ -z "${release_id}" ]; then
+              continue
             fi
-            release_id="$(printf '%s' "${existing_release}" | jq -r '.id')"
             echo "Deleting stale draft release ${TAG} (${release_id}) from a failed prior attempt."
             gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${release_id}"
-          fi
+          done < <(printf '%s' "${releases_json}" | jq -r '.[] | select(.draft == true) | .id')
           if [ -z "${RUNNER_TEMP:-}" ] || [ ! -f "${RUNNER_TEMP}/release-file-names.txt" ]; then
             echo "Missing prepared release manifest list." >&2
             exit 1
@@ -683,7 +696,13 @@ jobs:
           MINISIGN="${RUNNER_TEMP}/minisign-bin/minisign-linux/x86_64/minisign"
           "${MINISIGN}" -V -m artifacts/SHA256SUMS.txt -p tools/release/vabotham-minisign.pub -x artifacts/SHA256SUMS.txt.minisig
           (cd artifacts && sha256sum -c SHA256SUMS.txt >/dev/null)
-          gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name' \
+          releases_json="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            | jq -s --arg tag "${TAG}" 'add // [] | map(select(.tag_name == $tag))')"
+          if ! printf '%s' "${releases_json}" | jq -e 'any(.[]; .draft == true)' >/dev/null 2>&1; then
+            echo "Draft release ${TAG} was not found after upload." >&2
+            exit 1
+          fi
+          printf '%s' "${releases_json}" | jq -r 'map(select(.draft == true)) | first | .assets[].name' \
             | LC_ALL=C sort > "${RUNNER_TEMP}/draft-assets.txt"
           diff -u "${RUNNER_TEMP}/release-file-names.txt" "${RUNNER_TEMP}/draft-assets.txt"
           gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --draft=false

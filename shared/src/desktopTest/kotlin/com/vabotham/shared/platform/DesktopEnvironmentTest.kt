@@ -115,4 +115,30 @@ class DesktopEnvironmentTest {
             userHome.deleteRecursively()
         }
     }
+
+    @Test
+    fun linuxUsesHomeEnvWhenXdgOverridesAreMissingAndHomeCacheForRuntime() {
+        val envHome = Files.createTempDirectory("vabotham-linux-env-home").toFile()
+        val otherHome = Files.createTempDirectory("vabotham-linux-other-home").toFile()
+        val cacheOverride = Files.createTempDirectory("vabotham-linux-cache-override").toFile()
+        try {
+            val paths = DesktopPaths(
+                os = DesktopOs.Linux,
+                env = mapOf(
+                    "HOME" to envHome.absolutePath,
+                    "XDG_CACHE_HOME" to cacheOverride.absolutePath,
+                ),
+                userHome = otherHome.absolutePath,
+            )
+            assertEquals(File(envHome, ".config/vabotham/config.env"), paths.configFile)
+            assertEquals(File(envHome, ".config/vabotham/prefs.properties"), paths.prefsFile)
+            assertEquals(File(envHome, ".local/state/vabotham/pkce-pending.properties"), paths.pkcePendingFile)
+            assertEquals(File(cacheOverride, "vabotham/cache"), paths.workspaceCacheDir)
+            assertEquals(File(cacheOverride, "vabotham/logs/app.log"), paths.logFile)
+            // Runtime fallback preserves Linux behavior: XDG_RUNTIME_DIR -> $HOME/.cache (not XDG_CACHE_HOME).
+            assertEquals(File(envHome, ".cache/vabotham/single-instance.sock"), paths.singleInstanceSocketFile)
+        } finally {
+            listOf(envHome, otherHome, cacheOverride).forEach { it.deleteRecursively() }
+        }
+    }
 }

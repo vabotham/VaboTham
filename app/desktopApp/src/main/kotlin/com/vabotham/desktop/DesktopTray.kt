@@ -16,6 +16,7 @@ import java.awt.geom.Path2D
 import java.awt.geom.RoundRectangle2D
 import java.awt.image.BufferedImage
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.SwingUtilities
 
 internal data class DesktopTraySnapshot(
@@ -157,6 +158,7 @@ internal class DesktopTrayController(
     fun showNotification(title: String, body: String, critical: Boolean): Boolean {
         if (!isAvailable) return false
         val trayIcon = icon ?: return false
+        val delivered = AtomicBoolean(false)
         val block = Runnable {
             try {
                 trayIcon.displayMessage(
@@ -164,6 +166,7 @@ internal class DesktopTrayController(
                     body,
                     if (critical) TrayIcon.MessageType.WARNING else TrayIcon.MessageType.INFO,
                 )
+                delivered.set(true)
             } catch (_: Throwable) {
             }
         }
@@ -173,7 +176,7 @@ internal class DesktopTrayController(
             } else {
                 SwingUtilities.invokeAndWait(block)
             }
-            true
+            delivered.get()
         } catch (_: Throwable) {
             false
         }

@@ -22,15 +22,44 @@ fun defaultSecretStore(os: DesktopOs = DesktopOs.detect()): SecretStore = when (
     DesktopOs.Linux -> SecretToolStore
 }
 
-object SecretToolStore : SecretStore {
-    private const val SCHEMA = "com.vabotham.auth"
+internal sealed interface SecretToolCommandResult {
+    data class Completed(val exitCode: Int, val output: String) : SecretToolCommandResult
+    data object Failed : SecretToolCommandResult
+}
 
-    private sealed interface RunResult {
-        data class Completed(val exitCode: Int, val output: String) : RunResult
-        data object Failed : RunResult
+private const val SECRET_TOOL_SCHEMA = "com.vabotham.auth"
+
+private fun isSecretToolNotFoundExit(code: Int): Boolean = code == 0 || code == 1
+
+internal fun readSecretToolResult(
+    key: String,
+    runner: (List<String>, String?) -> SecretToolCommandResult,
+): SecretReadResult {
+    val first = runner(listOf("secret-tool", "lookup", "xdg:schema", SECRET_TOOL_SCHEMA, "key", key), null)
+    when (first) {
+        SecretToolCommandResult.Failed -> return SecretReadResult.Unavailable
+        is SecretToolCommandResult.Completed -> {
+            if (first.exitCode == 0 && first.output.isNotEmpty()) {
+                return SecretReadResult.Found(first.output)
+            }
+            if (!isSecretToolNotFoundExit(first.exitCode)) return SecretReadResult.Unavailable
+        }
     }
+    val fallback = runner(listOf("secret-tool", "lookup", "key", key), null)
+    return when (fallback) {
+        SecretToolCommandResult.Failed -> SecretReadResult.Unavailable
+        is SecretToolCommandResult.Completed -> when {
+            fallback.exitCode == 0 && fallback.output.isNotEmpty() -> SecretReadResult.Found(fallback.output)
+            isSecretToolNotFoundExit(fallback.exitCode) -> SecretReadResult.Missing
+            else -> SecretReadResult.Unavailable
+        }
+    }
+}
 
-    private fun run(args: List<String>, stdin: String? = null): RunResult {
+object SecretToolStore : SecretStore {
+    private const val SCHEMA = SECRET_TOOL_SCHEMA
+
+    private fun run(args: List<String>, stdin: String? = null): SecretToolCommandResult {
         return try {
             val process = ProcessBuilder(args).redirectErrorStream(true).start()
             if (stdin != null) {
@@ -41,22 +70,20 @@ object SecretToolStore : SecretStore {
             if (!process.waitFor(5, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
                 process.waitFor(1, TimeUnit.SECONDS)
-                RunResult.Failed
+                SecretToolCommandResult.Failed
             } else {
                 val output = process.inputStream.bufferedReader().readText()
-                RunResult.Completed(process.exitValue(), output)
+                SecretToolCommandResult.Completed(process.exitValue(), output)
             }
         } catch (_: Exception) {
-            RunResult.Failed
+            SecretToolCommandResult.Failed
         }
     }
-
-    private fun isNotFoundExit(code: Int): Boolean = code == 0 || code == 1
 
     override fun isAvailable(): Boolean {
         // secret-tool --version exits 2 on GNOME libsecret; a read-only probe tests both binary and Secret Service D-Bus.
         val result = run(listOf("secret-tool", "search", "xdg:schema", "$SCHEMA.probe"))
-        return result is RunResult.Completed && result.exitCode == 0
+        return result is SecretToolCommandResult.Completed && result.exitCode == 0
     }
 
     override fun store(key: String, value: String): Boolean {
@@ -67,33 +94,16 @@ object SecretToolStore : SecretStore {
             ),
             stdin = value,
         )
-        return result is RunResult.Completed && result.exitCode == 0
+        return result is SecretToolCommandResult.Completed && result.exitCode == 0
     }
 
-    override fun read(key: String): SecretReadResult {
-        val first = run(listOf("secret-tool", "lookup", "xdg:schema", SCHEMA, "key", key))
-        when (first) {
-            RunResult.Failed -> return SecretReadResult.Unavailable
-            is RunResult.Completed -> if (first.exitCode == 0 && first.output.isNotEmpty()) {
-                return SecretReadResult.Found(first.output)
-            }
-        }
-        val fallback = run(listOf("secret-tool", "lookup", "key", key))
-        return when (fallback) {
-            RunResult.Failed -> SecretReadResult.Unavailable
-            is RunResult.Completed -> when {
-                fallback.exitCode == 0 && fallback.output.isNotEmpty() -> SecretReadResult.Found(fallback.output)
-                isNotFoundExit(fallback.exitCode) || first.let { isNotFoundExit(it.exitCode) } ->
-                    SecretReadResult.Missing
-                else -> SecretReadResult.Unavailable
-            }
-        }
-    }
+    override fun read(key: String): SecretReadResult =
+        readSecretToolResult(key) { args, stdin -> run(args, stdin) }
 
     override fun clear(key: String): Boolean {
         val result = run(listOf("secret-tool", "clear", "xdg:schema", SCHEMA, "key", key))
         run(listOf("secret-tool", "clear", "key", key))
-        return result is RunResult.Completed && result.exitCode == 0
+        return result is SecretToolCommandResult.Completed && result.exitCode == 0
     }
 }
 

@@ -304,6 +304,7 @@ class SingleInstance(
             val maxTotal = MAX_MESSAGE_BYTES + 1024
             val deadline = System.nanoTime() + 1_500_000_000L
             var truncated = false
+            var newlineCount = 0
             val readBuffer = ByteBuffer.allocate(1024)
             while (true) {
                 val remainingNs = deadline - System.nanoTime()
@@ -327,6 +328,8 @@ class SingleInstance(
                     break
                 }
                 out.write(chunk)
+                newlineCount += chunk.count { it == '\n'.code.toByte() }
+                if (newlineCount >= 2) break
             }
             val raw = out.toByteArray().decodeToString()
             val newline = raw.indexOf('\n')
@@ -351,9 +354,11 @@ class SingleInstance(
     }
 
     private fun restrictStateFilePermissions(file: File) {
-        try {
-            Files.setPosixFilePermissions(file.toPath(), OWNER_FILE_PERMS)
-        } catch (_: Exception) {
+        if (os == DesktopOs.Linux) {
+            try {
+                Files.setPosixFilePermissions(file.toPath(), OWNER_FILE_PERMS)
+            } catch (_: Exception) {
+            }
         }
         try {
             val aclView = Files.getFileAttributeView(file.toPath(), AclFileAttributeView::class.java)

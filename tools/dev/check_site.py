@@ -22,8 +22,12 @@ REQUIRED_ROUTES = {
 DOWNLOAD_PAGE = SITE / "download" / "index.html"
 VERIFY_PUBLIC_KEY = SITE / "vabotham-minisign.pub"
 REPO_PUBLIC_KEY = ROOT / "tools" / "release" / "vabotham-minisign.pub"
-DOWNLOAD_EXTERNAL_ALLOWLIST = {
+GLOBAL_EXTERNAL_ALLOWLIST = {
     "https://github.com/vabotham/VaboTham",
+    "https://developers.google.com/terms/api-services-user-data-policy",
+    "https://myaccount.google.com/permissions",
+}
+DOWNLOAD_EXTERNAL_ALLOWLIST = GLOBAL_EXTERNAL_ALLOWLIST | {
     "https://github.com/vabotham/VaboTham/releases/latest",
     "https://github.com/vabotham/VaboTham/releases/latest/download/SHA256SUMS.txt",
     "https://github.com/vabotham/VaboTham/releases/latest/download/SHA256SUMS.txt.minisig",
@@ -205,8 +209,9 @@ def main() -> int:
                     errors.append(f"broken in-page anchor {link} in {page.relative_to(ROOT)}")
                 continue
             parts = urlsplit(link)
-            if parts.scheme in {"http", "https"}:
-                if parts.netloc == "vabotham.com":
+            protocol_relative = link.startswith("//")
+            if protocol_relative or parts.scheme in {"http", "https"}:
+                if not protocol_relative and parts.netloc == "vabotham.com":
                     target_path = parts.path or "/"
                     anchor = parts.fragment
                     target = resolve_route(target_path)
@@ -214,8 +219,14 @@ def main() -> int:
                         errors.append(f"broken internal URL {link} in {page.relative_to(ROOT)}")
                     elif target is not None and anchor and anchor not in all_ids.get(target, set()):
                         errors.append(f"broken anchor {link} in {page.relative_to(ROOT)}")
+                else:
+                    allowed_external = (
+                        DOWNLOAD_EXTERNAL_ALLOWLIST if page == DOWNLOAD_PAGE else GLOBAL_EXTERNAL_ALLOWLIST
+                    )
+                    if link not in allowed_external:
+                        errors.append(f"external link not allowed '{link}' in {page.relative_to(ROOT)}")
                 continue
-            if parts.scheme or link.startswith("//"):
+            if parts.scheme:
                 continue
             target = resolve_route(parts.path)
             if target is None:
