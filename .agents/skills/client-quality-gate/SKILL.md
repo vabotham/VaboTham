@@ -8,11 +8,11 @@ description: Run VaboTham's local verification and fresh-artifact checks after c
 Read `.llm/DEV.md` `DEV-Q1`, `DEV-Q7`, and only the `DEV-*` rules relevant to the touched modules.
 
 1. Classify the change:
-   - **Docs-only** (`.llm/**`, `*.md`, `**/AGENTS.md`, `CLAUDE.md`, `.gemini/settings.json`, `.agents/skills/**`, `assets/brand/**` with no code/resource changes): run `python3 tools/dev/check_agent_docs.py` (when agent docs/skills changed) and `git diff --check`; skip Gradle and artifact builds.
+   - **Docs-only** (`.llm/**`, `*.md`, `**/AGENTS.md`, `.agents/skills/**`, `assets/brand/**` with no code/resource changes): run `python3 tools/dev/check_agent_docs.py` (when agent docs/skills changed) and `git diff --check`; skip Gradle and artifact builds.
    - **Code/resource/build/script change:** run affected checks locally before push.
 2. Run the relevant Gradle matrix from `DEV-Q1`; for cross-cutting/shared/client changes use the full matrix:
    ```bash
-   ./gradlew :core:jvmTest :shared:desktopTest :server:test :app:androidApp:testDebugUnitTest :app:androidApp:lintDebug :app:androidApp:assembleDebug :app:desktopApp:createDistributable :app:webApp:compileKotlinWasmJs :server:installDist --no-daemon --console=plain
+   ./gradlew :core:jvmTest :shared:desktopTest :server:test :app:desktopApp:test :app:androidApp:testDebugUnitTest :app:androidApp:lintDebug :app:androidApp:assembleDebug :app:desktopApp:createDistributable :app:webApp:compileKotlinWasmJs :server:installDist --no-daemon --console=plain
    ```
 3. If strings/plurals changed, also run `python3 tools/parity/i18n_parity.py`. If site/privacy copy changed, run `python3 tools/dev/check_site.py`. If `app/webApp/` bundle/runtime changed, also run `./tools/dev/build-webapp.sh` + `python3 tools/dev/check_webapp.py --require-br` (`DEV-Q9`).
 4. If Android release/ProGuard/build config changed, run `:app:androidApp:assembleRelease` with production-shaped config and smoke-test the minified APK. Never upload to Play while a prior review is active.
