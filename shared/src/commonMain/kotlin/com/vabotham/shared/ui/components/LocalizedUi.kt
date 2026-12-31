@@ -304,6 +304,7 @@ private fun localizedUiResource(message: UiMessage.Resource): String {
         UiMessageKey.AuthSessionExpired -> Res.string.auth_session_expired
         UiMessageKey.AuthNotConfigured -> Res.string.auth_not_configured
         UiMessageKey.AuthKeyringUnavailable -> Res.string.auth_keyring_unavailable
+        UiMessageKey.AuthUriHandlerUnavailable -> Res.string.auth_uri_handler_unavailable
         UiMessageKey.AuthSessionNotStarted -> Res.string.auth_session_not_started
         UiMessageKey.AuthInvalidCallback -> Res.string.auth_invalid_callback
         UiMessageKey.AuthStateMismatch -> Res.string.auth_state_mismatch

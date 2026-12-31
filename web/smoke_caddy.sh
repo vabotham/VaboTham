@@ -143,9 +143,12 @@ done
 out="$(check_status HEAD /assets/brand/vabotham_icon_rounded.svg 200)"
 check_header "/assets/brand/vabotham_icon_rounded.svg" "$out" '^Cache-Control: public, max-age=86400$'
 
-for legal in /privacy /terms /delete-account; do
+for legal in /privacy /terms /delete-account /download; do
     out="$(check_status HEAD "$legal" 200)"
     check_header "$legal" "$out" '^Cache-Control: no-cache$'
 done
+
+out="$(check_status HEAD /vabotham-minisign.pub 200)"
+check_header "/vabotham-minisign.pub" "$out" '^Cache-Control: no-cache$'
 
 printf 'CADDY SMOKE OK\n'

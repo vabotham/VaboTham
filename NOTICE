@@ -25,6 +25,10 @@ Third-Party Font and Data Notices
   Font License 1.1 (`tools/licenses/ofl-1.1.txt`).
 - Built-in emoji search metadata (`EmojiCatalog.kt`) includes Unicode CLDR
   annotations licensed under the Unicode License V3 (`tools/licenses/unicode-3.0.txt`).
+- Java Native Access (`net.java.dev.jna:jna` and `net.java.dev.jna:jna-platform`,
+  used for Windows Credential Manager and Windows accessibility settings) is
+  dual-licensed under LGPL-2.1-or-later or Apache-2.0; VaboTham elects the
+  Apache-2.0 license (`tools/licenses/apache-2.0.txt`).
 - Complete dependency license metadata for client distributions is generated via
   `./gradlew generateOssLicenses` and viewable inside the app under
   **Settings -> About -> Open-source licenses**.

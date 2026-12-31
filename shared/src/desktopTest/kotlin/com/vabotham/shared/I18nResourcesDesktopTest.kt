@@ -41,6 +41,22 @@ class I18nResourcesDesktopTest {
     }
 
     @Test
+    fun neutralKeyringAndStartupWarningCopy() = runBlocking {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.US)
+            val keyring = getString(Res.string.auth_keyring_unavailable)
+            assertTrue(!keyring.contains("secret-tool"), "keyring copy must be platform-neutral")
+            assertTrue(!keyring.contains("Linux"), "keyring copy must be platform-neutral")
+            assertTrue(getString(Res.string.auth_uri_handler_unavailable).contains("vabotham://"))
+            assertEquals("VaboTham is already running", getString(Res.string.instance_unresponsive_title))
+            assertTrue(getString(Res.string.instance_unresponsive_body).contains("not responding"))
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
+
+    @Test
     fun desktopHooksResolveNotificationCopyOutsideComposition() {
         val previous = Locale.getDefault()
         try {

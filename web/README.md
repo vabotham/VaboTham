@@ -19,7 +19,9 @@ python3 tools/dev/check_site.py
 
 | Path | Purpose |
 | --- | --- |
-| `web/site/index.html` | Public product homepage: shared sticky header (`Overview`, `Features`, theme toggle, `Open Web App`) and shared compact footer (`Privacy Policy`, `Terms of Service`, `Delete Account`, GitHub icon link, support email), `VaboTham — Boards · Reminders · Focus` hero, showcase sections, feature tiles, and closing CTA |
+| `web/site/index.html` | Public product homepage: shared sticky header (`Overview`, `Features`, `Download`, theme toggle, `Open Web App`) and shared compact footer (`Download`, `Privacy Policy`, `Terms of Service`, `Delete Account`, GitHub icon link, support email), `VaboTham — Boards · Reminders · Focus` hero, showcase sections, feature tiles, and closing CTA |
+| `web/site/download/index.html` | Public Download page (`/download`): Windows MSI/EXE, Linux packages, Android Google Play testers group/opt-in only, minisign public key/verification commands, SHA256SUMS links |
+| `web/site/vabotham-minisign.pub` | Minisign Ed25519 public key mirror (must match `tools/release/vabotham-minisign.pub` byte-for-byte) |
 | `web/site/privacy/index.html` | Privacy Policy (`/privacy`) |
 | `web/site/terms/index.html` | Terms of Service (`/terms`) |
 | `web/site/delete-account/index.html` | Public account deletion instructions (`/delete-account`) |
@@ -37,7 +39,7 @@ For container deployment, [web/Dockerfile](Dockerfile) and [web/Caddyfile](Caddy
 1. Build and run a container service from **Dockerfile Path** = `web/Dockerfile` with **Healthcheck Path** = `/healthz`.
 2. Pass build-time variables (`DEV-C1`): `VABOTHAM_CLERK_PUBLISHABLE_KEY`, `VABOTHAM_API_BASE_URL`, `VABOTHAM_ACCOUNT_PORTAL_URL`, and `VABOTHAM_REQUIRE_PROD=true` for production (`pk_live_` + HTTPS enforced).
 3. Attach your custom domain and ensure the API server's `ALLOWED_ORIGINS` includes that origin.
-4. Verify `/privacy`, `/terms`, and `/delete-account` return `200` with strict CSP/security headers, `/healthz` returns `200 ok`, `/_headers`, `/_redirects`, `/app/_headers`, and `/app/_redirects` return `404`, `/app` redirects `308` to `/app/`, and `/app/` serves content-hashed `/app/*.wasm` as `immutable` and unhashed `.js`/CSS/HTML as `no-cache`.
+4. Verify `/download`, `/vabotham-minisign.pub`, `/privacy`, `/terms`, and `/delete-account` return `200` with strict CSP/security headers, `/healthz` returns `200 ok`, `/_headers`, `/_redirects`, `/app/_headers`, and `/app/_redirects` return `404`, `/app` redirects `308` to `/app/`, and `/app/` serves content-hashed `/app/*.wasm` as `immutable` and unhashed `.js`/CSS/HTML as `no-cache`.
 
 The marketing site loads **zero Wasm and zero third-party scripts/fonts**.
 

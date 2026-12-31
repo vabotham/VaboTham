@@ -192,8 +192,9 @@ class FileWorkspaceCache(
 }
 
 actual fun createWorkspaceCache(): WorkspaceCache {
-    val env = System.getenv()
-    val base = env["XDG_CACHE_HOME"]?.takeIf { it.isNotBlank() }
-        ?: (env["HOME"]?.let { "$it/.cache" } ?: System.getProperty("java.io.tmpdir"))
-    return FileWorkspaceCache(File(base, "vabotham/cache"))
+    val paths = com.vabotham.shared.platform.DesktopPaths()
+    return FileWorkspaceCache(
+        rootDir = paths.workspaceCacheDir,
+        enforceOwnerOnlyPermissions = paths.os == com.vabotham.shared.platform.DesktopOs.Linux,
+    )
 }

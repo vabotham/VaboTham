@@ -443,7 +443,8 @@
     <string name="undo_label_delete_card">ลบ &quot;%1$s&quot;</string>
     <string name="auth_session_expired">เซสชันหมดอายุแล้ว โปรดลงชื่อเข้าใช้อีกครั้ง</string>
     <string name="auth_not_configured">ยังไม่ได้ตั้งค่าการลงชื่อเข้าใช้ในเวอร์ชันนี้</string>
-    <string name="auth_keyring_unavailable">ไม่พบเครื่องมือพวงกุญแจเดสก์ท็อป (secret-tool) หรือถูกล็อกอยู่ โปรดติดตั้ง libsecret-tools (Debian/Ubuntu) หรือ libsecret (Arch/Fedora) และปลดล็อกพวงกุญแจก่อนลงชื่อเข้าใช้</string>
+    <string name="auth_keyring_unavailable">ไม่พบพวงกุญแจของระบบหรือตัวจัดการข้อมูลรับรอง หรือถูกล็อกอยู่ โปรดปลดล็อกแล้วลองลงชื่อเข้าใช้อีกครั้ง</string>
+    <string name="auth_uri_handler_unavailable">VaboTham ไม่สามารถลงทะเบียนตัวจัดการลิงก์ลงชื่อเข้าใช้ (vabotham://) ได้ โปรดลงทะเบียนโปรโตคอล vabotham:// สำหรับ VaboTham ในการตั้งค่า Windows หรือติดตั้งแอปใหม่แล้วลองอีกครั้ง</string>
     <string name="auth_session_not_started">การลงชื่อเข้าใช้หมดเวลา กรุณาลองอีกครั้ง</string>
     <string name="auth_invalid_callback">ไม่สามารถลงชื่อเข้าใช้ให้เสร็จสิ้นได้ กรุณาลองอีกครั้ง</string>
     <string name="auth_state_mismatch">ไม่สามารถยืนยันการลงชื่อเข้าใช้ได้ กรุณาเริ่มใหม่</string>
@@ -605,6 +606,8 @@
     <string name="ui_choose_color_background">เลือกสีและพื้นหลัง</string>
     <string name="ui_choose_emoji">เลือกอีโมจิ</string>
     <string name="ui_use_color_dot">ใช้จุดสี</string>
+    <string name="instance_unresponsive_title">VaboTham กำลังทำงานอยู่แล้ว</string>
+    <string name="instance_unresponsive_body">VaboTham กำลังทำงานอยู่แล้วแต่ไม่ตอบสนอง โปรดปิดโปรเซส VaboTham ที่มีอยู่แล้วลองอีกครั้ง</string>
     <string name="tray_show">แสดง VaboTham</string>
     <string name="tray_agenda">กำหนดการ</string>
     <string name="tray_agenda_count">กำหนดการ (%1$d)</string>

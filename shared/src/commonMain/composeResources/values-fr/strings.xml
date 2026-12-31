@@ -443,7 +443,8 @@
     <string name="undo_label_delete_card">Supprimer « %1$s »</string>
     <string name="auth_session_expired">Session expirée. Veuillez vous reconnecter.</string>
     <string name="auth_not_configured">La connexion n’est pas configurée dans cette version de VaboTham.</string>
-    <string name="auth_keyring_unavailable">L’outil de trousseau du bureau (secret-tool) est absent ou verrouillé. Installez libsecret-tools (Debian/Ubuntu) ou libsecret (Arch/Fedora) et déverrouillez votre trousseau pour vous connecter.</string>
+    <string name="auth_keyring_unavailable">Le trousseau système ou le gestionnaire d’identifiants est absent ou verrouillé. Déverrouillez-le puis réessayez de vous connecter.</string>
+    <string name="auth_uri_handler_unavailable">VaboTham n’a pas pu enregistrer le gestionnaire du lien de connexion (vabotham://). Enregistrez le protocole vabotham:// pour VaboTham dans les paramètres Windows ou réinstallez l’application, puis réessayez.</string>
     <string name="auth_session_not_started">Votre connexion a expiré. Veuillez réessayer.</string>
     <string name="auth_invalid_callback">Impossible de terminer la connexion. Veuillez réessayer.</string>
     <string name="auth_state_mismatch">Impossible de vérifier votre connexion. Veuillez recommencer.</string>
@@ -605,6 +606,8 @@
     <string name="ui_choose_color_background">Choisir la couleur et le fond</string>
     <string name="ui_choose_emoji">Choisir un émoji</string>
     <string name="ui_use_color_dot">Utiliser un point de couleur</string>
+    <string name="instance_unresponsive_title">VaboTham est déjà en cours d’exécution</string>
+    <string name="instance_unresponsive_body">VaboTham est déjà en cours d’exécution mais ne répond pas. Fermez le processus VaboTham existant puis réessayez.</string>
     <string name="tray_show">Afficher VaboTham</string>
     <string name="tray_agenda">Agenda</string>
     <string name="tray_agenda_count">Agenda (%1$d)</string>

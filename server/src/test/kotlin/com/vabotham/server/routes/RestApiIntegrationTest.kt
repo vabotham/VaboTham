@@ -4121,7 +4121,7 @@ class RestApiIntegrationTest {
                         put("app_version", "0.1.1"); put("occurred_at_utc", "2026-12-25T01:00:00Z")
                     }))),
                 ),
-                HttpStatusCode.BadRequest, "validation_error", "platform must be android, linux_desktop, or web",
+                HttpStatusCode.BadRequest, "validation_error", "platform must be android, linux_desktop, windows_desktop, or web",
             )
             val webTelemetry = client.req(
                 HttpMethod.Post, "/telemetry/errors", token(uniqueUser("obs_web")),
@@ -4131,6 +4131,14 @@ class RestApiIntegrationTest {
                 }))),
             )
             assertEquals(HttpStatusCode.Accepted, webTelemetry.status, webTelemetry.body)
+            val windowsTelemetry = client.req(
+                HttpMethod.Post, "/telemetry/errors", token(uniqueUser("obs_windows")),
+                jsonBody("events" to JsonArray(listOf(buildJsonObject {
+                    put("platform", "windows_desktop"); put("severity", "warn")
+                    put("app_version", "0.1.18"); put("occurred_at_utc", "2026-12-25T01:00:00Z")
+                }))),
+            )
+            assertEquals(HttpStatusCode.Accepted, windowsTelemetry.status, windowsTelemetry.body)
             assertError(
                 client.req(
                     HttpMethod.Post, "/telemetry/errors", token(uniqueUser("obs_e4")),

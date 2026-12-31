@@ -15,6 +15,11 @@ pkg="$(find "$repo_root/packaging/arch" -maxdepth 1 -type f -name 'vabotham-[0-9
 
 [[ -x "$desktop/bin/VaboTham" ]] || { echo "Missing desktop app image launcher: $desktop/bin/VaboTham" >&2; exit 1; }
 [[ -d "$desktop/lib/runtime/legal/java.base" ]] || { echo "Missing JDK runtime/legal notices: $desktop/lib/runtime/legal/java.base" >&2; exit 1; }
+for required in LICENSE NOTICE OFL-1.1.txt UNICODE-3.0.txt; do
+  found="$(find "$desktop" -type f -name "$required" | head -n1)"
+  [[ -n "$found" ]] || { echo "Missing packaged desktop resource: $required" >&2; exit 1; }
+done
+grep -Fq '"net.java.dev.jna:jna"' "$repo_root/shared/build/generated/ossLicenses/kotlin/com/vabotham/shared/licenses/OssLicenses.kt" || { echo "Missing JNA OSS license entry" >&2; exit 1; }
 [[ -f "$apk" ]] || { echo "Missing debug APK: $apk" >&2; exit 1; }
 [[ -f "$pkg" ]] || { echo "Missing Arch package under $repo_root/packaging/arch" >&2; exit 1; }
 

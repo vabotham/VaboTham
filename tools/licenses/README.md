@@ -21,6 +21,11 @@ shows artifacts relevant to its app, writes the deterministic source through a c
 task (up-to-date when dependencies and texts are unchanged), maps each POM's license metadata to
 one of these texts, and fails the build for an unknown license instead of inventing an entry.
 
+JNA (`net.java.dev.jna:jna` and `net.java.dev.jna:jna-platform`) declares dual
+licenses `LGPL-2.1-or-later` and `Apache-2.0` in its POM; the generator deterministically
+elects **Apache-2.0** for those coordinates and maps both components to
+`apache-2.0` rather than adding an LGPL text.
+
 `mit.txt` and `bsd-3-clause.txt` are the canonical SPDX license templates (with the
 placeholder copyright line) because many published POMs/jars do not ship a per-artifact
 copyright notice. The in-app license list supplies attribution for every component

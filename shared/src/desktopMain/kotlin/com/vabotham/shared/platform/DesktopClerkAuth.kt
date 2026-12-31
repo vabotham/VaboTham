@@ -19,13 +19,12 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
-import java.awt.Desktop
-import java.net.URI
 import java.net.URLEncoder
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.io.File
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermission
 import java.security.MessageDigest
@@ -36,19 +35,15 @@ import kotlin.coroutines.coroutineContext
 
 class DesktopClerkAuth(
     private val config: DesktopConfig,
-    private val secretStore: SecretStore = SecretToolStore,
+    private val secretStore: SecretStore = defaultSecretStore(DesktopOs.detect()),
     private val stateDirOverride: File? = null,
     private val openBrowser: (String) -> Unit = { url ->
-        try {
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(URI.create(url))
-            } else {
-                ProcessBuilder("xdg-open", url).start()
-            }
-        } catch (_: Exception) {
-            try { ProcessBuilder("xdg-open", url).start() } catch (_: Exception) {}
-        }
+        openExternalUrl(url, DesktopOs.detect())
     },
+    private val os: DesktopOs = DesktopOs.detect(),
+    private val env: Map<String, String> = System.getenv(),
+    private val userHome: String = System.getProperty("user.home", ""),
+    private val preSignInUriCheck: () -> UriRegistrationResult = { UriRegistrationResult.Registered },
 ) : AuthSession {
     private data class PkceSession(val verifier: String, val challenge: String, val state: String)
 
@@ -67,12 +62,7 @@ class DesktopClerkAuth(
     private val signInInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private val stateDir: File by lazy {
-        stateDirOverride ?: run {
-            val env = System.getenv()
-            val base = env["XDG_STATE_HOME"]?.takeIf { it.isNotBlank() }
-                ?: (env["HOME"]?.let { "$it/.local/state" } ?: System.getProperty("java.io.tmpdir"))
-            File(base, "vabotham").also { it.mkdirs() }
-        }
+        stateDirOverride ?: DesktopPaths(os, env, userHome).stateDir.also { it.mkdirs() }
     }
     private val pendingFile: File get() = File(stateDir, "pkce-pending.properties")
 
@@ -82,16 +72,18 @@ class DesktopClerkAuth(
             pendingFile.writeText(
                 "verifier=${session.verifier}\nstate=${session.state}\ncreated_at=${System.currentTimeMillis()}\n",
             )
-            try {
-                Files.setPosixFilePermissions(
-                    pendingFile.toPath(),
-                    setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
-                )
-            } catch (_: Exception) {
-                pendingFile.setReadable(false, false)
-                pendingFile.setWritable(false, false)
-                pendingFile.setReadable(true, true)
-                pendingFile.setWritable(true, true)
+            if (os == DesktopOs.Linux) {
+                try {
+                    Files.setPosixFilePermissions(
+                        pendingFile.toPath(),
+                        setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
+                    )
+                } catch (_: Exception) {
+                    pendingFile.setReadable(false, false)
+                    pendingFile.setWritable(false, false)
+                    pendingFile.setReadable(true, true)
+                    pendingFile.setWritable(true, true)
+                }
             }
         } catch (_: Exception) {
         }
@@ -168,7 +160,8 @@ class DesktopClerkAuth(
     private fun emailFromToken(token: String?): String =
         jwtOrNull(token)?.let { emailFromClaims(decodeClaims(it)) }.orEmpty()
 
-    private fun storedEmail(): String = secretStore.lookup("user_email")?.trim().orEmpty()
+    private fun storedEmail(): String =
+        (secretStore.read("user_email") as? SecretReadResult.Found)?.value?.trim().orEmpty()
 
     private fun persistEmail(email: String) {
         val clean = email.trim()
@@ -228,8 +221,17 @@ class DesktopClerkAuth(
     }
 
     override suspend fun restoreSession() = withContext(Dispatchers.IO) {
-        val storedAccess = secretStore.lookup("access_token")
-        val storedRefresh = secretStore.lookup("refresh_token")
+        val accessResult = secretStore.read("access_token")
+        val refreshResult = secretStore.read("refresh_token")
+        if (accessResult is SecretReadResult.Unavailable || refreshResult is SecretReadResult.Unavailable) {
+            accessToken = null
+            refreshToken = null
+            _error.value = uiMessage(UiMessageKey.AuthKeyringUnavailable)
+            _state.value = AuthState.SignedOut
+            return@withContext
+        }
+        val storedAccess = (accessResult as? SecretReadResult.Found)?.value
+        val storedRefresh = (refreshResult as? SecretReadResult.Found)?.value
         refreshToken = storedRefresh
         if (storedAccess != null && isJwtShape(storedAccess) && userIdFromToken(storedAccess).isNotEmpty()) {
             accessToken = storedAccess
@@ -264,6 +266,20 @@ class DesktopClerkAuth(
                 _error.value = uiMessage(UiMessageKey.AuthNotConfigured)
                 _state.value = AuthState.SignedOut
                 return
+            }
+            when (preSignInUriCheck()) {
+                UriRegistrationResult.Failed -> {
+                    _error.value = uiMessage(UiMessageKey.AuthUriHandlerUnavailable)
+                    _state.value = AuthState.SignedOut
+                    return
+                }
+                UriRegistrationResult.SkippedDevRun -> {
+                    System.err.println(
+                        "VaboTham dev run: vabotham:// URI handler was not registered; " +
+                            "register the launcher manually before testing browser sign-in.",
+                    )
+                }
+                UriRegistrationResult.Registered, UriRegistrationResult.AlreadyRegistered -> Unit
             }
             if (!secretStore.isAvailable()) {
                 _error.value = uiMessage(UiMessageKey.AuthKeyringUnavailable)

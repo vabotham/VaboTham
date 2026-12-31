@@ -39,6 +39,7 @@ body:
       options:
         - label: Web App
         - label: Android
+        - label: Windows Desktop
         - label: Linux Desktop
         - label: Server / Self-hosting
 

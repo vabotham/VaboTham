@@ -1,7 +1,5 @@
 package com.vabotham.shared.platform
 
-import java.io.File
-
 data class DesktopBuildDefaults(
     val serverUrl: String = "",
     val clerkIssuer: String = "",
@@ -21,12 +19,13 @@ data class DesktopConfig(
         fun load(
             env: Map<String, String> = System.getenv(),
             buildDefaults: DesktopBuildDefaults? = null,
+            os: DesktopOs = DesktopOs.detect(),
+            userHome: String = System.getProperty("user.home", ""),
         ): DesktopConfig {
             val fileValues = LinkedHashMap<String, String>()
-            val xdgConfig = env["XDG_CONFIG_HOME"]?.takeIf { it.isNotBlank() }
-                ?: (env["HOME"]?.let { "$it/.config" } ?: "")
-            val configFile = if (xdgConfig.isNotBlank()) File(xdgConfig, "vabotham/config.env") else null
-            if (configFile != null && configFile.isFile) {
+            val paths = DesktopPaths(os, env, userHome)
+            val configFile = paths.configFile
+            if (configFile.isFile) {
                 configFile.readLines().forEach { line ->
                     val trimmed = line.trim()
                     if (trimmed.isEmpty() || trimmed.startsWith("#")) return@forEach
@@ -53,7 +52,7 @@ data class DesktopConfig(
                 if (clientId == null) add("CLERK_CLIENT_ID")
             }
             if (missing.isNotEmpty()) {
-                val hint = configFile?.absolutePath ?: "\$XDG_CONFIG_HOME/vabotham/config.env"
+                val hint = if (os == DesktopOs.Windows) "%APPDATA%\\VaboTham\\config.env" else configFile.absolutePath
                 throw IllegalStateException(
                     "Missing required configuration: ${missing.joinToString(", ")} (set env vars or $hint).",
                 )

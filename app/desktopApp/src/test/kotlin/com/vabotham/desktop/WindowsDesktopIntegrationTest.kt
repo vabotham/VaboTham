@@ -1,0 +1,139 @@
+package com.vabotham.desktop
+
+import com.vabotham.shared.platform.DesktopOs
+import com.vabotham.shared.platform.UriRegistrationResult
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class WindowsDesktopIntegrationTest {
+    private fun fakeRunner(
+        existingCommand: String? = null,
+        failOn: (List<String>) -> Boolean = { false },
+        commands: MutableList<List<String>> = mutableListOf(),
+    ): (List<String>) -> WindowsDesktopIntegration.CommandResult {
+        var stored = existingCommand
+        return { args ->
+            commands += args
+            if (failOn(args)) {
+                WindowsDesktopIntegration.CommandResult(1, "")
+            } else if (args.take(2) == listOf("reg", "query")) {
+                if (stored == null) {
+                    WindowsDesktopIntegration.CommandResult(1, "")
+                } else {
+                    WindowsDesktopIntegration.CommandResult(0, "    (Default)    REG_SZ    $stored\n")
+                }
+            } else {
+                if (args.firstOrNull() == "reg" && args.getOrNull(1) == "add" &&
+                    args.contains("shell\\open\\command")
+                ) {
+                    stored = args.getOrNull(args.indexOf("/d") + 1)
+                }
+                WindowsDesktopIntegration.CommandResult(0, "")
+            }
+        }
+    }
+
+    @Test
+    fun skipsDevRunAndNonPackagedExecutables() {
+        val dir = Files.createTempDirectory("vabotham-win-uri").toFile()
+        try {
+            val javaExe = File(dir, "java.exe").apply { writeText("x") }
+            val packaged = File(dir, "VaboTham.exe").apply { writeText("x") }
+            assertEquals(
+                UriRegistrationResult.SkippedDevRun,
+                WindowsDesktopIntegration.ensureUriHandlerRegistered(
+                    currentCommand = javaExe.absolutePath,
+                    commandRunner = fakeRunner(),
+                ),
+            )
+            assertEquals(
+                UriRegistrationResult.SkippedDevRun,
+                WindowsDesktopIntegration.ensureUriHandlerRegistered(
+                    currentCommand = File(dir, "missing/VaboTham.exe").absolutePath,
+                    commandRunner = fakeRunner(),
+                ),
+            )
+            assertEquals(packaged.absolutePath, WindowsDesktopIntegration.resolveLauncherPath(packaged.absolutePath))
+            assertNull(WindowsDesktopIntegration.resolveLauncherPath(javaExe.absolutePath))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun registersQuotedCommandAndIsIdempotent() {
+        val dir = Files.createTempDirectory("vabotham-win-uri-2").toFile()
+        try {
+            val packaged = File(dir, "VaboTham.exe").apply { writeText("x") }
+            val commands = mutableListOf<List<String>>()
+            val runner = fakeRunner(commands = commands)
+            assertEquals(
+                UriRegistrationResult.Registered,
+                WindowsDesktopIntegration.ensureUriHandlerRegistered(
+                    currentCommand = packaged.absolutePath,
+                    commandRunner = runner,
+                ),
+            )
+            val addCommand = commands.last()
+            val expected = "\"${packaged.absolutePath}\" \"%1\""
+            assertEquals(expected, addCommand[addCommand.indexOf("/d") + 1])
+            assertTrue(commands.any { it.contains("URL:vabotham Protocol") })
+            assertTrue(commands.any { it.contains("URL Protocol") })
+
+            val secondCommands = mutableListOf<List<String>>()
+            assertEquals(
+                UriRegistrationResult.AlreadyRegistered,
+                WindowsDesktopIntegration.ensureUriHandlerRegistered(
+                    currentCommand = packaged.absolutePath,
+                    commandRunner = fakeRunner(existingCommand = expected, commands = secondCommands),
+                ),
+            )
+            assertEquals(1, secondCommands.size)
+            assertTrue(secondCommands.single().take(2) == listOf("reg", "query"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun reportsFailureWhenRegWriteFails() {
+        val dir = Files.createTempDirectory("vabotham-win-uri-3").toFile()
+        try {
+            val packaged = File(dir, "VaboTham.exe").apply { writeText("x") }
+            val result = WindowsDesktopIntegration.ensureUriHandlerRegistered(
+                currentCommand = packaged.absolutePath,
+                commandRunner = fakeRunner(failOn = { it.getOrNull(1) == "add" }),
+            )
+            assertEquals(UriRegistrationResult.Failed, result)
+            assertNull(WindowsDesktopIntegration.registryCommand("C:\\bad\"path\\VaboTham.exe"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun realHkcuRegistrationReadbackOnWindows() {
+        if (DesktopOs.detect() != DesktopOs.Windows) return
+        val dir = Files.createTempDirectory("vabotham-win-uri-real").toFile()
+        try {
+            val packaged = File(dir, "VaboTham.exe").apply { writeText("x") }
+            val result = WindowsDesktopIntegration.ensureUriHandlerRegistered(currentCommand = packaged.absolutePath)
+            assertTrue(
+                result == UriRegistrationResult.Registered || result == UriRegistrationResult.AlreadyRegistered,
+                "unexpected result: $result",
+            )
+            val query = WindowsDesktopIntegration.ensureUriHandlerRegistered(currentCommand = packaged.absolutePath)
+            assertEquals(UriRegistrationResult.AlreadyRegistered, query)
+        } finally {
+            val process = ProcessBuilder("reg", "delete", "HKCU\\Software\\Classes\\vabotham", "/f")
+                .redirectErrorStream(true)
+                .start()
+            process.waitFor()
+            dir.deleteRecursively()
+        }
+    }
+}

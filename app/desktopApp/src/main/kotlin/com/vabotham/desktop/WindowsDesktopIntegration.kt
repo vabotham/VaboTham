@@ -1,0 +1,105 @@
+package com.vabotham.desktop
+
+import com.vabotham.shared.platform.UriRegistrationResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/**
+ * Registers the per-user `vabotham://` protocol handler under HKCU via reg.exe.
+ * Never requires administrator rights and never registers a development `java.exe` launcher.
+ */
+internal object WindowsDesktopIntegration {
+    private const val ROOT_KEY = "HKCU\\Software\\Classes\\vabotham"
+    private const val COMMAND_KEY = "$ROOT_KEY\\shell\\open\\command"
+
+    data class CommandResult(val exitCode: Int, val output: String)
+
+    fun ensureUriHandlerRegisteredAsync(scope: CoroutineScope) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                ensureUriHandlerRegistered()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    internal fun ensureUriHandlerRegistered(
+        env: Map<String, String> = System.getenv(),
+        currentCommand: String? = ProcessHandle.current().info().command().orElse(null),
+        fileChecker: (File) -> Boolean = { it.isFile },
+        commandRunner: (List<String>) -> CommandResult = ::runCommand,
+    ): UriRegistrationResult {
+        return try {
+            val launcherPath = resolveLauncherPath(currentCommand, fileChecker) ?: return UriRegistrationResult.SkippedDevRun
+            val command = registryCommand(launcherPath) ?: return UriRegistrationResult.Failed
+
+            val existing = commandRunner(listOf("reg", "query", COMMAND_KEY, "/ve"))
+            if (existing.exitCode == 0 && parseRegString(existing.output, "(Default)")?.trim() == command) {
+                return UriRegistrationResult.AlreadyRegistered
+            }
+
+            val writes = listOf(
+                listOf("reg", "add", ROOT_KEY, "/ve", "/d", "URL:vabotham Protocol", "/f"),
+                listOf("reg", "add", ROOT_KEY, "/v", "URL Protocol", "/d", "", "/f"),
+                listOf("reg", "add", COMMAND_KEY, "/ve", "/d", command, "/f"),
+            )
+            for (args in writes) {
+                val result = commandRunner(args)
+                if (result.exitCode != 0) return UriRegistrationResult.Failed
+            }
+            UriRegistrationResult.Registered
+        } catch (_: Exception) {
+            UriRegistrationResult.Failed
+        }
+    }
+
+    internal fun resolveLauncherPath(
+        currentCommand: String?,
+        fileChecker: (File) -> Boolean = { it.isFile },
+    ): String? {
+        val cmd = currentCommand?.trim()
+            ?.takeIf { it.isNotEmpty() && !it.contains('\n') && !it.contains('\r') }
+            ?: return null
+        val file = File(cmd)
+        if (!file.name.equals("VaboTham.exe", ignoreCase = true)) return null
+        if (!fileChecker(file)) return null
+        return file.absolutePath
+    }
+
+    internal fun registryCommand(launcherPath: String): String? {
+        val clean = launcherPath.trim()
+        if (clean.isEmpty() || clean.any { it == '"' || it == '\n' || it == '\r' || it.code < 0x20 }) return null
+        return "\"$clean\" \"%1\""
+    }
+
+    internal fun parseRegString(output: String, valueName: String): String? {
+        output.lineSequence().forEach { line ->
+            if (!line.contains(valueName) || !line.contains("REG_SZ")) return@forEach
+            val idx = line.indexOf("REG_SZ")
+            if (idx >= 0) return line.substring(idx + "REG_SZ".length).trim()
+        }
+        return null
+    }
+
+    private fun runCommand(args: List<String>): CommandResult {
+        return try {
+            val process = ProcessBuilder(args)
+                .redirectErrorStream(true)
+                .start()
+            process.outputStream.close()
+            if (!process.waitFor(5, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                process.waitFor(1, TimeUnit.SECONDS)
+                CommandResult(-1, "")
+            } else {
+                val output = process.inputStream.bufferedReader().use { it.readText() }
+                CommandResult(process.exitValue(), output)
+            }
+        } catch (_: Exception) {
+            CommandResult(-1, "")
+        }
+    }
+}

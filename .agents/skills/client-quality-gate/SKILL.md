@@ -16,7 +16,7 @@ Read `.llm/DEV.md` `DEV-Q1`, `DEV-Q7`, and only the `DEV-*` rules relevant to th
    ```
 3. If strings/plurals changed, also run `python3 tools/parity/i18n_parity.py`. If site/privacy copy changed, run `python3 tools/dev/check_site.py`. If `app/webApp/` bundle/runtime changed, also run `./tools/dev/build-webapp.sh` + `python3 tools/dev/check_webapp.py --require-br` (`DEV-Q9`).
 4. If Android release/ProGuard/build config changed, run `:app:androidApp:assembleRelease` with production-shaped config and smoke-test the minified APK. Never upload to Play while a prior review is active.
-5. For code PRs/handoffs, rebuild fresh testable artifacts with `tools/dev/build-client-artifacts.sh` per `DEV-Q7` and report exact fresh paths; verify OSS license registry/font packaging and zero repo secrets.
+5. For code PRs/handoffs, rebuild fresh testable artifacts with `tools/dev/build-client-artifacts.sh` per `DEV-Q7` and report exact fresh paths; verify OSS license registry/font packaging and zero repo secrets. Windows desktop changes (`app/desktopApp`, `shared/src/desktopMain`, packaging, CI/release) are additionally verified by the `Windows Desktop Build & Tests` `windows-2025` CI job and `Windows Desktop Release (MSI/EXE)`; Linux hosts cannot build MSI/EXE locally. Never publish Windows installers without minisign-signed `SHA256SUMS.txt` and provenance attestations, and state only current Authenticode status in public copy.
 6. Run `git diff --check` and report exact commands/results. Only claim checks you actually ran.
 
 References: `.llm/DEV.md` (`DEV-Q1`, `DEV-Q7`, `DEV-K18`), `tools/dev/build-client-artifacts.sh`.

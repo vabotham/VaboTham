@@ -30,6 +30,7 @@ body:
       options:
         - label: Web App (vabotham.com/app/)
         - label: Android
+        - label: Windows Desktop
         - label: Linux Desktop
         - label: Server (self-hosted)
 
@@ -73,8 +74,8 @@ body:
     id: environment
     attributes:
       label: Browser / OS / device / package format
-      description: Include browser version, Android device/OS, or Linux distro and package (`.deb`, `.rpm`, Arch, `.tar.gz`, source).
-      placeholder: "Arch Linux (.pkg.tar.zst) / Android 15 / Firefox 135"
+      description: Include browser version, Android device/OS, Windows version and installer (`.msi`, `.exe`), or Linux distro and package (`.deb`, `.rpm`, Arch, `.tar.gz`, source).
+      placeholder: "Windows 11 (.msi) / Arch Linux (.pkg.tar.zst) / Android 15 / Firefox 135"
 
   - type: textarea
     id: logs
