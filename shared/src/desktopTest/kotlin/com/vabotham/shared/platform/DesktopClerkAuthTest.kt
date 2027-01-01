@@ -927,4 +927,40 @@ class DesktopClerkAuthTest {
             stateDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun windowsRealCredentialManagerSignOutClearsAllSecrets() {
+        if (DesktopOs.detect() != DesktopOs.Windows) return
+        runBlocking {
+        val keys = listOf("access_token", "refresh_token", "user_email")
+        keys.forEach { WindowsCredentialStore.clear(it) }
+        val stateDir = java.nio.file.Files.createTempDirectory("vabotham-auth-windows-signout").toFile()
+        try {
+            assertTrue(WindowsCredentialStore.isAvailable())
+            assertTrue(WindowsCredentialStore.store("access_token", jwt()))
+            assertTrue(WindowsCredentialStore.store("refresh_token", "refresh-windows"))
+            assertTrue(WindowsCredentialStore.store("user_email", "windows@example.test"))
+            val auth = DesktopClerkAuth(
+                config = DesktopConfig(
+                    serverUrl = "https://api.vabotham.com",
+                    clerkIssuer = "https://clerk.vabotham.com",
+                    clerkClientId = "client-1",
+                ),
+                secretStore = WindowsCredentialStore,
+                stateDirOverride = stateDir,
+                openBrowser = {},
+                os = DesktopOs.Windows,
+            )
+            auth.signOut()
+            assertEquals(AuthState.SignedOut, auth.state.value)
+            assertEquals(null, auth.errorMessage.value)
+            keys.forEach { key ->
+                assertTrue(WindowsCredentialStore.read(key) is SecretReadResult.Missing, "credential target $key should be removed")
+            }
+        } finally {
+            keys.forEach { WindowsCredentialStore.clear(it) }
+            stateDir.deleteRecursively()
+        }
+        }
+    }
 }

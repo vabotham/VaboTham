@@ -48,6 +48,8 @@ Release files: `vabotham-<version>-windows-x86_64.msi`, `vabotham-<version>-wind
 
 Packaging details: [Windows packaging guide](packaging/windows/README.md) · [Linux packaging guide](packaging/linux/README.md) · [Arch PKGBUILD](packaging/arch/PKGBUILD).
 
+**Windows uninstall cleanup:** The Windows installer/uninstaller manages installed program files only. Before uninstalling, quit VaboTham and run the installed `VaboTham.exe --cleanup-user-data` to remove Windows Credential Manager entries (`vabotham:*`), `%APPDATA%\VaboTham`, `%LOCALAPPDATA%\VaboTham` (cache/logs/diagnostics), and the per-user `vabotham://` protocol registration.
+
 ### Verifying Downloads
 
 Every release publishes `SHA256SUMS.txt` with a detached minisign Ed25519 signature (`SHA256SUMS.txt.minisig`). The public key is committed at [`tools/release/vabotham-minisign.pub`](tools/release/vabotham-minisign.pub) and mirrored at [vabotham.com/vabotham-minisign.pub](https://vabotham.com/vabotham-minisign.pub).

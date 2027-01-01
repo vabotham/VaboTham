@@ -457,6 +457,36 @@ class SingleInstance(
         }
     }
 
+    /** Non-destructive probe used by cleanup mode to refuse touching data while a primary is running. */
+    fun isAnotherInstanceRunning(): Boolean {
+        if (os != DesktopOs.Windows) return false
+        val lockFile = windowsLockFile
+        if (!lockFile.isFile) return false
+        var raf: RandomAccessFile? = null
+        var channel: java.nio.channels.FileChannel? = null
+        var lock: FileLock? = null
+        return try {
+            raf = RandomAccessFile(lockFile, "rw")
+            channel = raf.channel
+            lock = try {
+                channel.tryLock()
+            } catch (_: OverlappingFileLockException) {
+                null
+            }
+            if (lock == null) {
+                true
+            } else {
+                try { lock.release() } catch (_: Exception) {}
+                false
+            }
+        } catch (_: Exception) {
+            true
+        } finally {
+            try { if (channel != null) channel.close() } catch (_: Exception) {}
+            try { if (raf != null) raf.close() } catch (_: Exception) {}
+        }
+    }
+
     /** Deletes state/socket files and releases the Windows lock on primary shutdown. */
     fun cleanup() {
         if (os == DesktopOs.Windows) {

@@ -25,6 +25,10 @@ On Windows install minisign from its official releases (or `scoop install minisi
 - A failed draft may be deleted and recreated; never delete or mutate a published release.
 - Public copy states only the current shipped signing status. Windows installers are currently not Authenticode-signed; minisign and build provenance are the current integrity checks.
 
+## First-Use and Failure Rehearsal
+
+Before the first signed Windows release, rehearse the non-publishing build jobs (`workflow_dispatch` with `create_release=false`) and rehearse signing/failure handling in an isolated test repository or non-public dry run: existing published release/no-overwrite refusal, missing/invalid minisign key, and provenance attestation/verification failure must block publication. Never rehearse by overwriting a published release.
+
 ## Minisign Key Compromise / Rotation Runbook
 
 Minisign has no revocation mechanism. If the private key is leaked or suspected compromised, treat it as untrusted immediately and announce a cutoff timestamp/release.

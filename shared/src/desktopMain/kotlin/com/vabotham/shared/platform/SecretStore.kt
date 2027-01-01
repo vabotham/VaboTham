@@ -56,6 +56,20 @@ internal fun readSecretToolResult(
     }
 }
 
+
+internal fun clearSecretToolResult(
+    key: String,
+    runner: (List<String>, String?) -> SecretToolCommandResult,
+): Boolean {
+    fun success(result: SecretToolCommandResult): Boolean = when (result) {
+        SecretToolCommandResult.Failed -> false
+        is SecretToolCommandResult.Completed -> result.exitCode == 0 || result.exitCode == 1
+    }
+    val schema = runner(listOf("secret-tool", "clear", "xdg:schema", SECRET_TOOL_SCHEMA, "key", key), null)
+    val legacy = runner(listOf("secret-tool", "clear", "key", key), null)
+    return success(schema) && success(legacy)
+}
+
 object SecretToolStore : SecretStore {
     private const val SCHEMA = SECRET_TOOL_SCHEMA
 
@@ -100,11 +114,8 @@ object SecretToolStore : SecretStore {
     override fun read(key: String): SecretReadResult =
         readSecretToolResult(key) { args, stdin -> run(args, stdin) }
 
-    override fun clear(key: String): Boolean {
-        val result = run(listOf("secret-tool", "clear", "xdg:schema", SCHEMA, "key", key))
-        run(listOf("secret-tool", "clear", "key", key))
-        return result is SecretToolCommandResult.Completed && result.exitCode == 0
-    }
+    override fun clear(key: String): Boolean =
+        clearSecretToolResult(key) { args, stdin -> run(args, stdin) }
 }
 
 class InMemorySecretStore : SecretStore {

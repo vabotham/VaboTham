@@ -254,4 +254,22 @@ class SingleInstanceTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun windowsDetectsRunningPrimaryForCleanupRefusal() {
+        val dir = Files.createTempDirectory("vabotham-win-single-probe").toFile()
+        val env = windowsEnv(dir)
+        val primary = SingleInstance(env = env, os = DesktopOs.Windows)
+        val server = primary.listen {}
+        try {
+            assertTrue(server != null)
+            assertTrue(SingleInstance(env = env, os = DesktopOs.Windows).isAnotherInstanceRunning())
+            server.close()
+            assertFalse(SingleInstance(env = env, os = DesktopOs.Windows).isAnotherInstanceRunning())
+        } finally {
+            server?.close()
+            primary.cleanup()
+            dir.deleteRecursively()
+        }
+    }
 }

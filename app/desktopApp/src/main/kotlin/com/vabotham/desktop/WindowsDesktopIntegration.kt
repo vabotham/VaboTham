@@ -99,7 +99,7 @@ internal object WindowsDesktopIntegration {
         commandRunner: (List<String>) -> CommandResult = ::runCommand,
     ): Boolean {
         val query = commandRunner(listOf("reg.exe", "query", ROOT_KEY))
-        if (query.exitCode != 0) return true
+        if (query.exitCode != 0) return query.exitCode == 1
         return commandRunner(listOf("reg.exe", "delete", ROOT_KEY, "/f")).exitCode == 0
     }
 

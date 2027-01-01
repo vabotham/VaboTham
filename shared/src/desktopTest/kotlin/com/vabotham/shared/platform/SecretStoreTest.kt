@@ -102,4 +102,20 @@ class SecretStoreTest {
             ),
         )
     }
+
+    @Test
+    fun secretToolClearIsIdempotentAndChecksLegacyResult() {
+        fun clear(vararg results: SecretToolCommandResult): Boolean {
+            var index = 0
+            return clearSecretToolResult("access_token") { _, _ ->
+                results.getOrElse(index++) { SecretToolCommandResult.Completed(1, "") }
+            }
+        }
+        assertTrue(clear(SecretToolCommandResult.Completed(0, ""), SecretToolCommandResult.Completed(0, "")))
+        assertTrue(clear(SecretToolCommandResult.Completed(1, ""), SecretToolCommandResult.Completed(1, "")))
+        assertTrue(clear(SecretToolCommandResult.Completed(0, ""), SecretToolCommandResult.Completed(1, "")))
+        assertFalse(clear(SecretToolCommandResult.Completed(0, ""), SecretToolCommandResult.Completed(2, "error")))
+        assertFalse(clear(SecretToolCommandResult.Failed, SecretToolCommandResult.Completed(0, "")))
+        assertFalse(clear(SecretToolCommandResult.Completed(0, ""), SecretToolCommandResult.Failed))
+    }
 }
