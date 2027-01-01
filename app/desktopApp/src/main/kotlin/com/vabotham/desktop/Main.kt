@@ -109,6 +109,9 @@ private fun showUnresponsiveInstanceWarning(os: DesktopOs) {
 fun main(args: Array<String>) {
     val startupDeepLink = args.firstOrNull { it.startsWith("vabotham://") }
     val os = DesktopOs.detect()
+    if (os == DesktopOs.Windows && args.contains(WindowsDesktopCleanup.ARG)) {
+        exitProcess(if (WindowsDesktopCleanup.cleanup()) 0 else 1)
+    }
     val singleInstance = SingleInstance(os = os)
     when (singleInstance.launch(startupDeepLink)) {
         SingleInstanceOutcome.Forwarded -> return

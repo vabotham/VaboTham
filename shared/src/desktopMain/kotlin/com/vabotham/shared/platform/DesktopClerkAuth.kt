@@ -35,16 +35,18 @@ import kotlin.coroutines.coroutineContext
 
 class DesktopClerkAuth(
     private val config: DesktopConfig,
-    private val secretStore: SecretStore = defaultSecretStore(DesktopOs.detect()),
+    secretStore: SecretStore? = null,
     private val stateDirOverride: File? = null,
-    private val openBrowser: (String) -> Unit = { url ->
-        openExternalUrl(url, DesktopOs.detect())
-    },
+    openBrowser: ((String) -> Unit)? = null,
     private val os: DesktopOs = DesktopOs.detect(),
     private val env: Map<String, String> = System.getenv(),
     private val userHome: String = System.getProperty("user.home", ""),
     private val preSignInUriCheck: () -> UriRegistrationResult = { UriRegistrationResult.Registered },
 ) : AuthSession {
+    private val secretStore: SecretStore = secretStore ?: defaultSecretStore(os)
+    private val openBrowser: (String) -> Unit = openBrowser ?: { url ->
+        openExternalUrl(url, os)
+    }
     private data class PkceSession(val verifier: String, val challenge: String, val state: String)
 
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
@@ -175,10 +177,19 @@ class DesktopClerkAuth(
         if (clean.isNotEmpty()) secretStore.store("user_email", clean)
     }
 
-    private fun clearStoredAuthSecrets() {
-        secretStore.clear("access_token")
-        secretStore.clear("refresh_token")
-        secretStore.clear("user_email")
+    private fun clearSecretWithRetry(key: String): Boolean {
+        repeat(2) {
+            if (secretStore.clear(key)) return true
+        }
+        return false
+    }
+
+    private fun clearStoredAuthSecrets(): Boolean {
+        var allCleared = true
+        for (key in listOf("access_token", "refresh_token", "user_email")) {
+            if (!clearSecretWithRetry(key)) allCleared = false
+        }
+        return allCleared
     }
 
     private fun signedInFromToken(token: String, fallbackEmail: String = ""): AuthState.SignedIn? {
@@ -258,8 +269,10 @@ class DesktopClerkAuth(
         accessToken = null
         if (refreshToken.isNullOrBlank()) {
             refreshToken = null
-            clearStoredAuthSecrets()
-            if (_error.value == null && (storedAccess != null || !storedRefresh.isNullOrBlank())) {
+            val cleared = clearStoredAuthSecrets()
+            if (!cleared) {
+                _error.value = keyringUnavailableError()
+            } else if (_error.value == null && (storedAccess != null || !storedRefresh.isNullOrBlank())) {
                 _error.value = uiMessage(UiMessageKey.AuthSessionExpired)
             }
         }
@@ -497,8 +510,11 @@ class DesktopClerkAuth(
                     accessToken = null
                     refreshToken = null
                     clearPending()
-                    clearStoredAuthSecrets()
-                    _error.value = keyringMessage ?: uiMessage(UiMessageKey.AuthSessionExpired)
+                    val cleared = clearStoredAuthSecrets()
+                    _error.value = keyringMessage ?: when {
+                        !cleared -> keyringUnavailableError()
+                        else -> uiMessage(UiMessageKey.AuthSessionExpired)
+                    }
                     _state.value = AuthState.SignedOut
                 }
                 null
@@ -524,8 +540,10 @@ class DesktopClerkAuth(
         if (refreshToken.isNullOrBlank()) {
             accessToken = null
             refreshToken = null
-            clearStoredAuthSecrets()
-            if (_state.value != AuthState.SignedOut || _error.value == null) {
+            val cleared = clearStoredAuthSecrets()
+            if (!cleared) {
+                _error.value = keyringUnavailableError()
+            } else if (_state.value != AuthState.SignedOut || _error.value == null) {
                 _error.value = uiMessage(UiMessageKey.AuthSessionExpired)
             }
             _state.value = AuthState.SignedOut
@@ -542,8 +560,8 @@ class DesktopClerkAuth(
         refreshToken = null
         pending = null
         clearPending()
-        clearStoredAuthSecrets()
-        _error.value = null
+        val cleared = clearStoredAuthSecrets()
+        _error.value = if (cleared) null else keyringUnavailableError()
         _state.value = AuthState.SignedOut
     }
 

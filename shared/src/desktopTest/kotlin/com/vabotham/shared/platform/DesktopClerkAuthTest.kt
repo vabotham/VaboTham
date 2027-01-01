@@ -831,4 +831,94 @@ class DesktopClerkAuthTest {
             stateDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun signOutClearFailureSurfacesKeyringErrorAndRetries() = runBlocking {
+        val stateDir = java.nio.file.Files.createTempDirectory("vabotham-auth-signout-clear-fail").toFile()
+        try {
+            val backing = InMemorySecretStore()
+            backing.store("access_token", jwt())
+            backing.store("refresh_token", "refresh-1")
+            backing.store("user_email", "user@example.test")
+            var clearAttempts = 0
+            val failingClearStore = object : SecretStore {
+                override fun isAvailable(): Boolean = true
+                override fun store(key: String, value: String): Boolean = backing.store(key, value)
+                override fun read(key: String): SecretReadResult = backing.read(key)
+                override fun clear(key: String): Boolean {
+                    clearAttempts++
+                    return false
+                }
+            }
+            val auth = DesktopClerkAuth(
+                config = DesktopConfig(
+                    serverUrl = "https://api.vabotham.com",
+                    clerkIssuer = "https://clerk.vabotham.com",
+                    clerkClientId = "client-1",
+                ),
+                secretStore = failingClearStore,
+                stateDirOverride = stateDir,
+                openBrowser = {},
+            )
+            auth.signOut()
+            assertEquals(AuthState.SignedOut, auth.state.value)
+            assertEquals(keyringUnavailableUiMessage(), auth.errorMessage.value)
+            assertTrue(clearAttempts >= 6, "expected retries for all three secrets, got $clearAttempts")
+            assertTrue(backing.read("access_token") is SecretReadResult.Found)
+        } finally {
+            stateDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun restoreSessionExpiredClearFailureSurfacesKeyringError() = runBlocking {
+        val stateDir = java.nio.file.Files.createTempDirectory("vabotham-auth-restore-clear-fail").toFile()
+        try {
+            val backing = InMemorySecretStore()
+            backing.store("access_token", jwt(exp = 1))
+            val store = object : SecretStore {
+                override fun isAvailable(): Boolean = true
+                override fun store(key: String, value: String): Boolean = backing.store(key, value)
+                override fun read(key: String): SecretReadResult = backing.read(key)
+                override fun clear(key: String): Boolean = false
+            }
+            val auth = DesktopClerkAuth(
+                config = DesktopConfig(
+                    serverUrl = "http://127.0.0.1:1",
+                    clerkIssuer = "http://127.0.0.1:1",
+                    clerkClientId = "client-1",
+                ),
+                secretStore = store,
+                stateDirOverride = stateDir,
+                openBrowser = {},
+            )
+            auth.restoreSession()
+            assertEquals(AuthState.SignedOut, auth.state.value)
+            assertEquals(keyringUnavailableUiMessage(), auth.errorMessage.value)
+            assertTrue(backing.read("access_token") is SecretReadResult.Found)
+        } finally {
+            stateDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun explicitWindowsOsSelectsWindowsCredentialStoreByDefault() {
+        val stateDir = java.nio.file.Files.createTempDirectory("vabotham-auth-windows-default").toFile()
+        try {
+            val auth = DesktopClerkAuth(
+                config = DesktopConfig(
+                    serverUrl = "https://api.vabotham.com",
+                    clerkIssuer = "https://clerk.vabotham.com",
+                    clerkClientId = "client-1",
+                ),
+                stateDirOverride = stateDir,
+                openBrowser = {},
+                os = DesktopOs.Windows,
+            )
+            auth.beginSignIn()
+            assertEquals(uiMessage(UiMessageKey.AuthKeyringUnavailable), auth.errorMessage.value)
+        } finally {
+            stateDir.deleteRecursively()
+        }
+    }
 }

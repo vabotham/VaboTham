@@ -7,6 +7,7 @@ import com.vabotham.shared.platform.DesktopOs
 import java.awt.Color
 import java.awt.GradientPaint
 import java.awt.GraphicsEnvironment
+import java.awt.Image
 import java.awt.MenuItem
 import java.awt.PopupMenu
 import java.awt.RenderingHints
@@ -14,6 +15,7 @@ import java.awt.SystemTray
 import java.awt.TrayIcon
 import java.awt.geom.Path2D
 import java.awt.geom.RoundRectangle2D
+import java.awt.image.BaseMultiResolutionImage
 import java.awt.image.BufferedImage
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -67,7 +69,7 @@ internal class DesktopTrayController(
             val ok = try {
                 val systemTray = SystemTray.getSystemTray()
                 val menu = PopupMenu()
-                val trayIcon = TrayIcon(renderTrayIcon(activeFocus = false), initial.copy.appName, menu).apply {
+                val trayIcon = TrayIcon(renderTrayIconImage(activeFocus = false), initial.copy.appName, menu).apply {
                     isImageAutoSize = true
                     addActionListener { onShow() }
                 }
@@ -128,7 +130,7 @@ internal class DesktopTrayController(
                 snapshot.copy.appName
             }
             if (lastFocusActiveIcon != focusRunning) {
-                trayIcon.image = renderTrayIcon(activeFocus = focusRunning)
+                trayIcon.image = renderTrayIconImage(activeFocus = focusRunning)
             }
             val menu = trayIcon.popupMenu ?: PopupMenu().also { trayIcon.popupMenu = it }
             menu.removeAll()
@@ -244,8 +246,14 @@ internal class DesktopTrayController(
             false
         }
 
-        private fun renderTrayIcon(activeFocus: Boolean): BufferedImage {
-            val size = 32
+        private val trayIconSizes = listOf(16, 20, 24, 32, 40, 48, 64)
+
+        private fun renderTrayIconImage(activeFocus: Boolean): Image {
+            val images = trayIconSizes.map { size -> renderTrayIcon(activeFocus, size) }
+            return BaseMultiResolutionImage(*images.toTypedArray())
+        }
+
+        internal fun renderTrayIcon(activeFocus: Boolean, size: Int = 32): BufferedImage {
             val s = size / 512.0
             val img = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
             val g = img.createGraphics()

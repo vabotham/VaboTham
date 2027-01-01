@@ -33,6 +33,7 @@ Run the checks relevant to your change locally before pushing:
 git diff --check
 python3 tools/parity/i18n_parity.py
 python3 tools/dev/check_site.py
+python3 tools/dev/check_release_workflow.py
 ./gradlew :core:jvmTest :shared:desktopTest :server:test --no-daemon --console=plain
 ./gradlew :app:androidApp:testDebugUnitTest :app:androidApp:lintDebug --no-daemon --console=plain
 ```

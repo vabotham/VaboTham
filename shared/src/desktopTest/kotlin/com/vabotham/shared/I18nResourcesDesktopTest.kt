@@ -41,7 +41,7 @@ class I18nResourcesDesktopTest {
     }
 
     @Test
-    fun neutralKeyringAndStartupWarningCopy() = runBlocking {
+    fun platformKeyringAndStartupWarningCopy() = runBlocking {
         val previous = Locale.getDefault()
         try {
             Locale.setDefault(Locale.US)

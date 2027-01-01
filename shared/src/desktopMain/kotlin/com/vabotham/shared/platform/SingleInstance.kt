@@ -26,6 +26,8 @@ import java.nio.file.attribute.PosixFilePermissions
 import java.security.SecureRandom
 import java.util.Base64
 import java.util.EnumSet
+import java.util.concurrent.Executors
+import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
@@ -54,6 +56,7 @@ class SingleInstance(
         const val SHOW_COMMAND = "__show__"
         private const val MAX_MESSAGE_BYTES = 4096
         private const val MAX_STATE_BYTES = 1024
+        internal const val MAX_CONNECTIONS = 8
         private val OWNER_DIR_PERMS = setOf(
             PosixFilePermission.OWNER_READ,
             PosixFilePermission.OWNER_WRITE,
@@ -264,6 +267,10 @@ class SingleInstance(
                 return null
             }
             val closed = AtomicBoolean(false)
+            val slots = Semaphore(MAX_CONNECTIONS)
+            val executor = Executors.newFixedThreadPool(MAX_CONNECTIONS) { runnable ->
+                Thread(runnable, "vabotham-single-instance-conn").apply { isDaemon = true }
+            }
             thread(isDaemon = true, name = "vabotham-single-instance") {
                 while (!closed.get() && channel.isOpen) {
                     val client = try {
@@ -272,11 +279,23 @@ class SingleInstance(
                         if (!channel.isOpen || closed.get()) break
                         continue
                     }
-                    try {
-                        handleWindowsClient(client, token, onMessage)
-                    } catch (_: Exception) {
-                    } finally {
+                    if (!slots.tryAcquire()) {
                         try { client.close() } catch (_: Exception) {}
+                        continue
+                    }
+                    try {
+                        executor.execute {
+                            try {
+                                handleWindowsClient(client, token, onMessage)
+                            } catch (_: Exception) {
+                            } finally {
+                                try { client.close() } catch (_: Exception) {}
+                                slots.release()
+                            }
+                        }
+                    } catch (_: Exception) {
+                        try { client.close() } catch (_: Exception) {}
+                        slots.release()
                     }
                 }
             }
@@ -284,6 +303,7 @@ class SingleInstance(
                 override fun close() {
                     if (!closed.compareAndSet(false, true)) return
                     try { channel.close() } catch (_: Exception) {}
+                    executor.shutdownNow()
                     try { Files.deleteIfExists(windowsStateFile.toPath()) } catch (_: Exception) {}
                     releaseWindowsLock()
                 }

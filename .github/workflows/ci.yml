@@ -74,6 +74,7 @@ jobs:
           python3 tools/parity/i18n_parity.py
           python3 tools/dev/check_site.py
           python3 tools/dev/check_agent_docs.py
+          python3 tools/dev/check_release_workflow.py
 
       - name: Run KMP/Ktor tests, Android checks/APK, Desktop distributable & server dist
         run: |
@@ -162,6 +163,7 @@ jobs:
           "$PYTHON" tools/parity/i18n_parity.py
           "$PYTHON" tools/dev/check_site.py
           "$PYTHON" tools/dev/check_agent_docs.py
+          "$PYTHON" tools/dev/check_release_workflow.py
 
       - name: Pre-cache pinned WiX toolset
         run: ./gradlew unzipWix --no-daemon --console=plain
@@ -190,6 +192,10 @@ jobs:
             echo "Packaged resource: $APP/app/resources/$f"
           done
           test -d "$APP/runtime/legal/java.base"
+          cmp -s LICENSE packaging/windows/LICENSE.txt || {
+            echo "packaging/windows/LICENSE.txt must match LICENSE" >&2
+            exit 1
+          }
           grep -F '"net.java.dev.jna:jna"' \
             shared/build/generated/ossLicenses/kotlin/com/vabotham/shared/licenses/OssLicenses.kt >/dev/null
           MSI="$(find app/desktopApp/build/compose/binaries/main/msi -maxdepth 1 -type f -name '*.msi' | head -n1)"

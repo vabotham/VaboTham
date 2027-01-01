@@ -3,7 +3,7 @@
 Cloud-synced Kanban, repeating reminders, and Focus Timer: KMP + Compose Multiplatform clients (`core/`, `shared/`, `app/androidApp/`, `app/desktopApp/` for Windows & Linux, `app/webApp/`) + Ktor JVM + PostgreSQL 18 + Clerk (`server/`) + static marketing/legal site (`web/site/`).
 
 ## Commands
-- **i18n & doc checks:** `python3 tools/parity/i18n_parity.py`, `python3 tools/dev/check_site.py`, `python3 tools/dev/check_agent_docs.py`
+- **i18n & doc checks:** `python3 tools/parity/i18n_parity.py`, `python3 tools/dev/check_site.py`, `python3 tools/dev/check_agent_docs.py`, `python3 tools/dev/check_release_workflow.py`
 - **Gradle test/build matrix (`DEV-Q1`):**
   `./gradlew :core:jvmTest :shared:desktopTest :server:test :app:desktopApp:test :app:androidApp:testDebugUnitTest :app:androidApp:lintDebug :app:androidApp:assembleDebug :app:desktopApp:createDistributable :app:webApp:compileKotlinWasmJs :server:installDist --no-daemon --console=plain`
 - **Fresh artifacts (`DEV-Q7`):** `./tools/dev/build-client-artifacts.sh` (desktop image, Arch `.pkg.tar.zst`, Android debug APK); Windows MSI/EXE are built in `windows-2025` CI (`packageMsi`/`packageExe`), not on Linux

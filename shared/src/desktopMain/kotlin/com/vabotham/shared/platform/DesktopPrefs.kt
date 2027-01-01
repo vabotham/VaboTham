@@ -11,7 +11,7 @@ class DesktopPrefs(
     userHome: String = System.getProperty("user.home", ""),
 ) {
     private val paths = DesktopPaths(os, env, userHome)
-    private val configDir: File = paths.configDir.also { it.mkdirs() }
+    private val configDir: File by lazy { paths.configDir.also { it.mkdirs() } }
     private val prefsFile: File get() = paths.prefsFile
 
     private fun <T> locked(block: () -> T): T = synchronized(IO_LOCK) { block() }

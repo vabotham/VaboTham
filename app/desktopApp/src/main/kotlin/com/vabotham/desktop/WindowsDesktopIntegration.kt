@@ -95,6 +95,14 @@ internal object WindowsDesktopIntegration {
         return null
     }
 
+    internal fun removeUriHandlerRegistration(
+        commandRunner: (List<String>) -> CommandResult = ::runCommand,
+    ): Boolean {
+        val query = commandRunner(listOf("reg.exe", "query", ROOT_KEY))
+        if (query.exitCode != 0) return true
+        return commandRunner(listOf("reg.exe", "delete", ROOT_KEY, "/f")).exitCode == 0
+    }
+
     private fun importRegistryCommand(
         command: String,
         commandRunner: (List<String>) -> CommandResult,

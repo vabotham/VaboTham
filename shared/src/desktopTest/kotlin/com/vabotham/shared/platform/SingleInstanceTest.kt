@@ -198,4 +198,60 @@ class SingleInstanceTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun windowsCorruptStateReportsUnresponsivePrimary() {
+        val dir = Files.createTempDirectory("vabotham-win-single-corrupt").toFile()
+        val env = windowsEnv(dir)
+        val holder = SingleInstance(env = env, os = DesktopOs.Windows, stateRetryTimeoutMs = 150)
+        try {
+            assertEquals(SingleInstanceOutcome.Primary, holder.launch(null))
+            val stateFile = DesktopPaths(os = DesktopOs.Windows, env = env).singleInstanceStateFile
+            stateFile.parentFile.mkdirs()
+            stateFile.writeText("not-a-valid-state\n")
+            val secondary = SingleInstance(env = env, os = DesktopOs.Windows, stateRetryTimeoutMs = 150)
+            assertIs<SingleInstanceOutcome.ExistingInstanceUnresponsive>(secondary.launch("vabotham://auth/callback?code=x"))
+        } finally {
+            holder.cleanup()
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun windowsConnectionCapRejectsExcessClients() {
+        val dir = Files.createTempDirectory("vabotham-win-single-cap").toFile()
+        val env = windowsEnv(dir)
+        val primary = SingleInstance(env = env, os = DesktopOs.Windows, stateRetryTimeoutMs = 500)
+        val server = primary.listen {}
+        val sockets = mutableListOf<Socket>()
+        try {
+            assertTrue(server != null)
+            val stateFile = DesktopPaths(os = DesktopOs.Windows, env = env).singleInstanceStateFile
+            val stateValues = stateFile.readLines().associate {
+                val idx = it.indexOf('=')
+                it.substring(0, idx) to it.substring(idx + 1)
+            }
+            val port = stateValues.getValue("port").toInt()
+            repeat(SingleInstance.MAX_CONNECTIONS) {
+                sockets += Socket().apply { connect(InetSocketAddress("127.0.0.1", port), 1000) }
+            }
+            Thread.sleep(150)
+            Socket().use { excess ->
+                excess.connect(InetSocketAddress("127.0.0.1", port), 1000)
+                excess.soTimeout = 2000
+                val read = try { excess.getInputStream().read() } catch (_: Exception) { -1 }
+                assertEquals(-1, read, "excess connection should be closed by server")
+            }
+            sockets.forEach { try { it.close() } catch (_: Exception) {} }
+            sockets.clear()
+            Thread.sleep(200)
+            val secondary = SingleInstance(env = env, os = DesktopOs.Windows)
+            assertEquals(SingleInstanceOutcome.Forwarded, secondary.launch("vabotham://auth/callback?code=cap"))
+        } finally {
+            sockets.forEach { try { it.close() } catch (_: Exception) {} }
+            server?.close()
+            primary.cleanup()
+            dir.deleteRecursively()
+        }
+    }
 }
