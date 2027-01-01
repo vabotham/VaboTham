@@ -40,17 +40,17 @@ Release asset names:
 ## Installer Configuration
 
 - `upgradeUuid` is fixed (`201bd254-d8d6-4ce9-be72-0fdd973b8c2a`) so MSI upgrades replace the previous version; never change it.
-- Per-user install (`perUserInstall = true`), no directory chooser (`dirChooser = false`), Start menu group `VaboTham`, and `vabotham.ico` (16–256px multi-size) generated from the brand master.
+- Per-user install (`perUserInstall = true`) under the jpackage default `%LOCALAPPDATA%\VaboTham` (kept separate from the `%LOCALAPPDATA%\VaboThamData` user-data root), no directory chooser (`dirChooser = false`), Start menu group `VaboTham`, and `vabotham.ico` (16–256px multi-size) generated from the brand master.
 - Installer license page uses `packaging/windows/LICENSE.txt`; the packaged Windows app image places `LICENSE`, `NOTICE`, `OFL-1.1.txt`, and `UNICODE-3.0.txt` at `app/resources/` (staged by `syncAppResources`, exposed as `compose.application.resources.dir`), alongside JDK `runtime/legal/*` notices and generated OSS licenses. (Linux app-image layouts use `lib/app/resources/` and `lib/runtime/legal/`.)
 - JNA (`net.java.dev.jna:jna` and `jna-platform` `5.19.1`) powers Windows Credential Manager and `SystemParametersInfoW`; its POM dual-license is resolved by electing Apache-2.0 in `generateOssLicenses`.
 
 ## Runtime Data and Integration
 
 - Config/preferences: `%APPDATA%\VaboTham\config.env` and `%APPDATA%\VaboTham\prefs.properties`
-- Cache/logs/diagnostics/PKCE pending state/single-instance files: `%LOCALAPPDATA%\VaboTham\`
+- Cache/logs/diagnostics/PKCE pending state/single-instance files: `%LOCALAPPDATA%\VaboThamData\` (user data only; installed program files live under `%LOCALAPPDATA%\VaboTham\`). Upgrading from a build that stored user data in the install directory starts a fresh `VaboThamData` root (saved sign-in tokens, config/preferences, and protocol registration are unchanged); old legacy data entries are removed by `--cleanup-user-data`.
 - Auth secrets: Windows Credential Manager targets `vabotham:access_token`, `vabotham:refresh_token`, `vabotham:user_email` (raw UTF-8 blobs, 2560-byte limit)
 - Deep links: per-user `HKCU\Software\Classes\vabotham` registration by the packaged `VaboTham.exe`; development runs skip registration and log a dev warning
-- Single instance: `%LOCALAPPDATA%\VaboTham\single-instance.lock` + ephemeral loopback TCP state with a per-launch token; an unresponsive primary shows a localized warning and exits non-zero
+- Single instance: `%LOCALAPPDATA%\VaboThamData\single-instance.lock` + ephemeral loopback TCP state with a per-launch token; an unresponsive primary shows a localized warning and exits non-zero
 - Notifications: tray icon notifications on the EDT; close-to-tray works with the Windows system tray
 
 ## Signing and Verification (Current Status)
@@ -81,23 +81,23 @@ Install minisign on Windows from the official releases (or `scoop install minisi
 
 ## User-Data Cleanup Before Uninstall / Upgrade
 
-Windows Credential Manager entries, `%APPDATA%\VaboTham`, `%LOCALAPPDATA%\VaboTham`, and the per-user `HKCU\Software\Classes\vabotham` protocol registration are not removed by the standard MSI/EXE uninstaller. Quit VaboTham and run the installed launcher (for example under `%LOCALAPPDATA%\Programs\VaboTham\`) with the cleanup flag before uninstalling:
+Windows Credential Manager entries, `%APPDATA%\VaboTham`, `%LOCALAPPDATA%\VaboThamData`, and the per-user `HKCU\Software\Classes\vabotham` protocol registration are not removed by the standard MSI/EXE uninstaller. Quit VaboTham and run the installed launcher at `%LOCALAPPDATA%\VaboTham\VaboTham.exe` with the cleanup flag before uninstalling:
 
 ```powershell
-& "<installed-path>\VaboTham.exe" --cleanup-user-data
+& "$env:LOCALAPPDATA\VaboTham\VaboTham.exe" --cleanup-user-data
 ```
 
-The cleanup mode removes the three `vabotham:*` Credential Manager targets (with retry), deletes `%APPDATA%\VaboTham` and user data under `%LOCALAPPDATA%\VaboTham` (cache/logs/diagnostics, PKCE pending state, single-instance state), and deletes `HKCU\Software\Classes\vabotham`. It retains only the empty `%LOCALAPPDATA%\VaboTham\single-instance.lock` file so a concurrent primary launch can never end up with an unlinked lock file. It exits non-zero if any cleanup step fails.
+The cleanup mode removes the three `vabotham:*` Credential Manager targets (with retry), deletes `%APPDATA%\VaboTham` and user data under `%LOCALAPPDATA%\VaboThamData` (cache/logs/diagnostics, PKCE pending state, single-instance state), and deletes `HKCU\Software\Classes\vabotham`. It also removes legacy data entries that older versions stored in `%LOCALAPPDATA%\VaboTham\` without touching installed program files. It retains only the empty `%LOCALAPPDATA%\VaboThamData\single-instance.lock` file so a concurrent primary launch can never end up with an unlinked lock file. It exits non-zero if any cleanup step fails.
 
 ## Manual Install / Uninstall Smoke
 
 On a Windows 11 x64 machine or VM, verify before a public release:
 
-1. Install the MSI and EXE per-user without an administrator prompt; confirm `VaboTham` starts and creates no Windows Firewall prompt from loopback IPC, and that the installer license page shows the license text.
+1. Install the MSI and EXE per-user without an administrator prompt; confirm `VaboTham` installs under `%LOCALAPPDATA%\VaboTham`, starts, creates no Windows Firewall prompt from loopback IPC, and shows the installer license page.
 2. Sign in through Clerk in the system browser and confirm the `vabotham://auth/callback` deep link returns to the running instance.
 3. Check tray/close-to-tray behavior, notifications, all nine languages/fonts, file import/export dialogs, and upgrade behavior.
 4. Confirm installed resources include `LICENSE`, `NOTICE`, `OFL-1.1.txt`, `UNICODE-3.0.txt`, and `runtime/legal` notices.
-5. Sign out, verify the Credential Manager entries are removed on sign-out, then test `--cleanup-user-data` before uninstall and verify `vabotham:*` credentials, `%APPDATA%\VaboTham`, `%LOCALAPPDATA%\VaboTham` (only the empty `single-instance.lock` may remain), and `HKCU\Software\Classes\vabotham` are gone; verify uninstall removes installed files.
+5. Sign out, verify the Credential Manager entries are removed on sign-out, then test `--cleanup-user-data` before uninstall and verify `vabotham:*` credentials, `%APPDATA%\VaboTham`, `%LOCALAPPDATA%\VaboThamData` (only the empty `single-instance.lock` may remain), and `HKCU\Software\Classes\vabotham` are gone while installed program files under `%LOCALAPPDATA%\VaboTham` remain untouched (legacy data entries are removed); verify uninstall removes installed files.
 
 ## Current Distribution Status
 

@@ -8,13 +8,24 @@ import java.io.File
 
 /**
  * User-data cleanup mode for Windows uninstall/upgrade. Removes Credential Manager entries,
- * %APPDATA%/%LOCALAPPDATA% VaboTham data, and the per-user vabotham:// protocol registration.
- * When run from the cleanup entry point, the empty single-instance lock file is retained to avoid
- * an unlink race with a concurrent primary launch.
+ * %APPDATA% and %LOCALAPPDATA%\VaboThamData user data, legacy data entries left in the
+ * %LOCALAPPDATA%\VaboTham install directory by older versions, and the per-user vabotham://
+ * protocol registration. When run from the cleanup entry point, the empty
+ * %LOCALAPPDATA%\VaboThamData single-instance lock file is retained to avoid an unlink race
+ * with a concurrent primary launch.
  */
 internal object WindowsDesktopCleanup {
     const val ARG = "--cleanup-user-data"
     private val SECRET_KEYS = listOf("access_token", "refresh_token", "user_email")
+    // Older builds stored data directly in the install directory; never delete installed app files.
+    private val LEGACY_DATA_ENTRIES = listOf(
+        "cache",
+        "logs",
+        "diagnostics",
+        "pkce-pending.properties",
+        "single-instance.state",
+        "single-instance.lock",
+    )
 
     internal fun cleanup(
         env: Map<String, String> = System.getenv(),
@@ -35,6 +46,12 @@ internal object WindowsDesktopCleanup {
             deleteRecursively(paths.cacheRootDir)
         }
         if (!cacheClean) allClean = false
+        val legacyDataDir = paths.legacyWindowsDataDir
+        if (legacyDataDir != null && legacyDataDir.absoluteFile != paths.cacheRootDir.absoluteFile) {
+            for (entry in LEGACY_DATA_ENTRIES) {
+                if (!deleteRecursively(File(legacyDataDir, entry))) allClean = false
+            }
+        }
         val removedRegistry = WindowsDesktopIntegration.removeUriHandlerRegistration(commandRunner)
         if (!removedRegistry) allClean = false
         return allClean
