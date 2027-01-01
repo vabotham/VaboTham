@@ -1,6 +1,32 @@
-# VaboTham
+<p align="center">
+  <a href="https://vabotham.com"><img src="assets/brand/vabotham_logo_512.png" alt="VaboTham logo" width="96" /></a>
+</p>
 
-**Boards · Reminders · Focus** — Calm task boards, repeating reminders, and a built-in focus timer synced across **Web**, **Windows Desktop**, **Linux Desktop**, and **Android**.
+<h1 align="center">VaboTham</h1>
+
+<p align="center">
+  <strong>Boards · Reminders · Focus</strong><br />
+  Calm task boards, repeating reminders, and a focus timer across Web, Windows, Linux, and Android.
+</p>
+
+<p align="center">
+  <a href="https://github.com/vabotham/VaboTham/releases/latest"><img src="https://img.shields.io/github/v/release/vabotham/VaboTham?style=flat-square" alt="Latest release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg?style=flat-square" alt="AGPL-3.0-or-later license" /></a>
+  <a href="https://vabotham.com"><img src="https://img.shields.io/badge/website-vabotham.com-blue.svg?style=flat-square" alt="VaboTham website" /></a>
+</p>
+
+<p align="center">
+  <a href="https://vabotham.com/">
+    <img src="web/site/assets/img/vabotham-desktop-board.webp" alt="VaboTham desktop board with To Do, In Progress, and Done lists" width="900" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://vabotham.com/">Website</a> |
+  <a href="https://vabotham.com/app/">Open Web App</a> |
+  <a href="https://vabotham.com/download">Download</a> |
+  <a href="https://github.com/vabotham/VaboTham/discussions">Discussions</a>
+</p>
 
 VaboTham is an open-source, privacy-first personal task organizer for planning boards, repeating reminders, and focused work across devices.
 
