@@ -84,6 +84,10 @@ def main() -> int:
             'id="vabotham-public-footer"',
             'href="/assets/css/site.css',
             'aria-label="VaboTham on GitHub"',
+            'rel="canonical" href="https://vabotham.com/app/"',
+            'property="og:title"',
+            'name="twitter:card"',
+            'rel="apple-touch-icon"',
             "web-runtime.js",
             "vabothamWeb.js",
             "Boards · Reminders · Focus",
@@ -98,7 +102,12 @@ def main() -> int:
             url.rstrip("/")
             for url in re.findall(r"https?://[^\s\"'<>]+", html)
         }
-        unexpected_urls = external_urls - {"https://github.com/vabotham/VaboTham"}
+        unexpected_urls = {
+            url for url in external_urls
+            if url != "https://github.com/vabotham/VaboTham"
+            and url != "https://vabotham.com"
+            and not url.startswith("https://vabotham.com/")
+        }
         if unexpected_urls:
             errors.append(f"index.html must not load third-party URLs: {sorted(unexpected_urls)}")
         header_match = re.search(r'<header id="vabotham-public-header"[^>]*>(.*?)</header>', html, re.S)
@@ -107,6 +116,8 @@ def main() -> int:
             errors.append("index.html public header must exist and start hidden")
         if not footer_match or not re.search(r"\bhidden\b", html[footer_match.start():footer_match.end()].split(">", 1)[0]):
             errors.append("index.html public footer must exist and start hidden")
+        elif 'href="/download"' not in footer_match.group(1) or ">Download<" not in footer_match.group(1):
+            errors.append("/app/ public footer must include Download link to /download")
         if header_match:
             header_html = header_match.group(1)
             for forbidden in (">Overview<", ">Features<", ">Open Web App<", 'href="/#showcase"', 'href="/#features"'):
@@ -114,6 +125,8 @@ def main() -> int:
                     errors.append(f"/app/ public header must not include site nav/CTA marker: {forbidden}")
             if 'href="/"' not in header_html or ">Home<" not in header_html:
                 errors.append("/app/ public header must include Home link to /")
+            if 'href="/download"' not in header_html or ">Download<" not in header_html:
+                errors.append("/app/ public header must include Download link to /download")
         if not (ROOT / "web" / "site" / "assets" / "css" / "site.css").is_file():
             errors.append("index.html references /assets/css/site.css but web/site/assets/css/site.css is missing")
         if '<base href="/app/">' not in html:

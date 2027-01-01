@@ -19,7 +19,7 @@
 | [`vabotham_playstore_1024.png`](vabotham_playstore_1024.png) | • PNG (`1024×1024` RGB) | • Full-bleed opaque Indigo gradient (no alpha) | • High-res App Store–style master icon |
 | [`vabotham-play-icon-512.png`](vabotham-play-icon-512.png) | • PNG (`512×512` RGB) | • Full-bleed opaque Indigo gradient (no alpha) | • Google Play Console **App icon** |
 | [`vabotham-feature-graphic-1024x500.png`](vabotham-feature-graphic-1024x500.png) | • PNG (`1024×500` RGB) | • Dark hero canvas (`#0B0D12`) | • Google Play Console **Feature graphic** |
-| [`vabotham-social-preview-1280x640.png`](vabotham-social-preview-1280x640.png) | • PNG (`1280×640` RGB) | • Dark hero canvas (`#0B0D12`) | • GitHub repository **Social preview** (derived from feature graphic) |
+| [`vabotham-social-preview-1280x640.png`](vabotham-social-preview-1280x640.png) | • PNG (`1280×640` RGB) | • Dark hero canvas (`#0B0D12`) | • GitHub repository **Social preview** and `vabotham.com` **Open Graph / Twitter card** image (copy mirrored in `web/site/assets/brand/`) |
 | [`vabotham-phone-1-boards-1080x1920.png`](vabotham-phone-1-boards-1080x1920.png) | • PNG (`1080×1920` RGB, `9:16`) | • Dark hero canvas frame (`#0B0D12`) | • Google Play Console **Phone screenshot #1** (Kanban Boards & Checklists) |
 | [`vabotham-phone-2-agenda-1080x1920.png`](vabotham-phone-2-agenda-1080x1920.png) | • PNG (`1080×1920` RGB, `9:16`) | • Dark hero canvas frame (`#0B0D12`) | • Google Play Console **Phone screenshot #2** (Unified Agenda & Reminders) |
 | [`vabotham-phone-3-task-editor-1080x1920.png`](vabotham-phone-3-task-editor-1080x1920.png) | • PNG (`1080×1920` RGB, `9:16`) | • Dark hero canvas frame (`#0B0D12`) | • Google Play Console **Phone screenshot #3** (Rich Notes & Checklists, Light mode) |

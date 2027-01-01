@@ -20,6 +20,34 @@ REQUIRED_ROUTES = {
     "/delete-account": SITE / "delete-account" / "index.html",
 }
 DOWNLOAD_PAGE = SITE / "download" / "index.html"
+APP_SHELL = ROOT / "app" / "webApp" / "src" / "wasmJsMain" / "resources" / "index.html"
+SOCIAL_IMAGE_URL = "https://vabotham.com/assets/brand/vabotham-social-preview-1280x640.png"
+SOCIAL_IMAGE_PATH = SITE / "assets" / "brand" / "vabotham-social-preview-1280x640.png"
+ROOT_SOCIAL_IMAGE_PATH = ROOT / "assets" / "brand" / "vabotham-social-preview-1280x640.png"
+EXPECTED_CANONICALS = {
+    SITE / "index.html": "https://vabotham.com/",
+    DOWNLOAD_PAGE: "https://vabotham.com/download",
+    SITE / "privacy" / "index.html": "https://vabotham.com/privacy",
+    SITE / "terms" / "index.html": "https://vabotham.com/terms",
+    SITE / "delete-account" / "index.html": "https://vabotham.com/delete-account",
+}
+REQUIRED_SOCIAL_PROPS = (
+    "og:type",
+    "og:site_name",
+    "og:title",
+    "og:description",
+    "og:url",
+    "og:image",
+    "og:image:type",
+    "og:image:width",
+    "og:image:height",
+    "og:image:alt",
+    "twitter:card",
+    "twitter:title",
+    "twitter:description",
+    "twitter:image",
+    "twitter:image:alt",
+)
 VERIFY_PUBLIC_KEY = SITE / "vabotham-minisign.pub"
 REPO_PUBLIC_KEY = ROOT / "tools" / "release" / "vabotham-minisign.pub"
 GLOBAL_EXTERNAL_ALLOWLIST = {
@@ -144,6 +172,9 @@ class PageParser(HTMLParser):
         self.inline_scripts: list[str] = []
         self.inline_styles: list[str] = []
         self.meta: dict[str, str] = {}
+        self.title: str = ""
+        self.canonical: str = ""
+        self._in_title: bool = False
         self.landmark_links: dict[str, list[str]] = {"main": [], "header": [], "footer": []}
         self.main_anchor_targets: list[tuple[str, str]] = []
         self.text_parts: list[str] = []
@@ -162,10 +193,14 @@ class PageParser(HTMLParser):
             self.inline_styles.append(f"tag:{tag}")
         if tag in {"main", "header", "footer"}:
             self._landmark_stack.append(tag)
+        if tag == "title":
+            self._in_title = True
         if tag in {"a", "link", "script", "img"}:
             key = "src" if tag in {"script", "img"} else "href"
             if tag == "img":
                 self.images.append((attr.get("src", ""), attr.get("alt", "")))
+            if tag == "link" and attr.get("rel") == "canonical":
+                self.canonical = attr.get("href", "")
             if key in attr:
                 self.links.append((tag, key, attr[key]))
                 if tag == "a":
@@ -196,6 +231,8 @@ class PageParser(HTMLParser):
                 if self._landmark_stack[idx] == tag:
                     del self._landmark_stack[idx]
                     break
+        if tag == "title":
+            self._in_title = False
         if tag == "script":
             if self._in_script and not self._script_has_src and self._script_buffer.strip():
                 self.inline_scripts.append(self._script_buffer.strip()[:80])
@@ -207,6 +244,8 @@ class PageParser(HTMLParser):
     def handle_data(self, data: str) -> None:
         if self._in_script:
             self._script_buffer += data
+        elif self._in_title:
+            self.title += data
         elif self._in_style and data.strip():
             self.inline_styles.append("style-tag")
         elif data.strip():
@@ -236,8 +275,90 @@ def is_mounted_external_route(path: str) -> bool:
     return clean == "/app" or clean.startswith("/app/")
 
 
+def check_page_metadata(
+    parser: PageParser,
+    page_text: str,
+    label: str,
+    expected_canonical: str | None,
+    errors: list[str],
+    *,
+    noindex: bool = False,
+    require_manifest: bool = True,
+) -> None:
+    title = parser.title.strip()
+    desc = parser.meta.get("description", "").strip()
+    if not title:
+        errors.append(f"missing <title> in {label}")
+    elif not 10 <= len(title) <= 65:
+        errors.append(f"title length {len(title)} out of target range (10-65) in {label}: {title!r}")
+    if not desc:
+        errors.append(f"missing meta description in {label}")
+    elif not 50 <= len(desc) <= 165:
+        errors.append(f"meta description length {len(desc)} out of target range (50-165) in {label}")
+    if not parser.meta.get("viewport"):
+        errors.append(f"missing viewport meta in {label}")
+    if not re.search(r'<meta\s+name="theme-color"\s+content="#0B0D12"\s+media="\(prefers-color-scheme: dark\)"', page_text) or not re.search(r'<meta\s+name="theme-color"\s+content="#F5F7FA"\s+media="\(prefers-color-scheme: light\)"', page_text):
+        errors.append(f"missing or invalid light/dark theme-color metas in {label}")
+    if 'rel="apple-touch-icon"' not in page_text:
+        errors.append(f"missing apple-touch-icon link in {label}")
+    if require_manifest and 'rel="manifest"' not in page_text:
+        errors.append(f"missing manifest link in {label}")
+    if noindex:
+        if parser.meta.get("robots", "").strip().lower() != "noindex":
+            errors.append(f"404 page must declare meta robots noindex in {label}")
+        return
+    if not expected_canonical:
+        errors.append(f"missing expected canonical mapping for {label}")
+    elif parser.canonical != expected_canonical:
+        errors.append(f"canonical mismatch in {label}: expected {expected_canonical!r}, got {parser.canonical!r}")
+    for prop in REQUIRED_SOCIAL_PROPS:
+        if not parser.meta.get(prop, "").strip():
+            errors.append(f"missing {prop} metadata in {label}")
+    if parser.meta.get("og:type") != "website":
+        errors.append(f"og:type must be 'website' in {label}")
+    if parser.meta.get("og:site_name") != "VaboTham":
+        errors.append(f"og:site_name must be 'VaboTham' in {label}")
+    if expected_canonical and parser.meta.get("og:url") != expected_canonical:
+        errors.append(f"og:url must match canonical in {label}")
+    if parser.meta.get("og:title") != title or parser.meta.get("twitter:title") != title:
+        errors.append(f"og:title/twitter:title must match <title> in {label}")
+    if parser.meta.get("og:description") != desc or parser.meta.get("twitter:description") != desc:
+        errors.append(f"og:description/twitter:description must match meta description in {label}")
+    if parser.meta.get("og:image") != SOCIAL_IMAGE_URL or parser.meta.get("twitter:image") != SOCIAL_IMAGE_URL:
+        errors.append(f"og:image/twitter:image must reference {SOCIAL_IMAGE_URL} in {label}")
+    if parser.meta.get("og:image:type") != "image/png" or parser.meta.get("og:image:width") != "1280" or parser.meta.get("og:image:height") != "640":
+        errors.append(f"og:image dimensions/type invalid in {label}")
+    if not parser.meta.get("og:image:alt", "").strip() or not parser.meta.get("twitter:image:alt", "").strip():
+        errors.append(f"missing social image alt text in {label}")
+    if parser.meta.get("twitter:card") != "summary_large_image":
+        errors.append(f"twitter:card must be 'summary_large_image' in {label}")
+
+
+def png_dimensions(path: Path) -> tuple[int, int] | None:
+    data = path.read_bytes()[:24]
+    if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+
+
 def main() -> int:
     errors: list[str] = []
+    seen_titles: dict[str, str] = {}
+    seen_descriptions: dict[str, str] = {}
+
+    def record_unique_metadata(parser: PageParser, label: str) -> None:
+        title = parser.title.strip()
+        if title:
+            if title in seen_titles:
+                errors.append(f"duplicate page title in {label} and {seen_titles[title]}: {title!r}")
+            else:
+                seen_titles[title] = label
+        desc = parser.meta.get("description", "").strip()
+        if desc:
+            if desc in seen_descriptions:
+                errors.append(f"duplicate meta description in {label} and {seen_descriptions[desc]}")
+            else:
+                seen_descriptions[desc] = label
     pages: dict[Path, PageParser] = {}
     for page in EXPECTED_PAGES:
         if not page.is_file():
@@ -247,8 +368,16 @@ def main() -> int:
         text = page.read_text(encoding="utf-8")
         parser.feed(text)
         pages[page] = parser
-        if not parser.meta.get("description") and page.name == "index.html" and "404" not in page.name:
-            errors.append(f"missing meta description: {page.relative_to(ROOT)}")
+        is_404 = page == SITE / "404.html"
+        check_page_metadata(
+            parser,
+            text,
+            str(page.relative_to(ROOT)),
+            EXPECTED_CANONICALS.get(page),
+            errors,
+            noindex=is_404,
+        )
+        record_unique_metadata(parser, str(page.relative_to(ROOT)))
         if parser.inline_scripts:
             errors.append(f"inline script violates CSP in {page.relative_to(ROOT)}: {parser.inline_scripts}")
         if parser.inline_styles:
@@ -259,6 +388,16 @@ def main() -> int:
     for route, expected in REQUIRED_ROUTES.items():
         if resolve_route(route) != expected:
             errors.append(f"route {route} does not resolve to {expected.relative_to(ROOT)}")
+    if not SOCIAL_IMAGE_PATH.is_file():
+        errors.append(f"missing social preview image: {SOCIAL_IMAGE_PATH.relative_to(ROOT)}")
+    else:
+        dims = png_dimensions(SOCIAL_IMAGE_PATH)
+        if dims != (1280, 640):
+            errors.append(f"social preview image must be 1280x640 PNG, got {dims}")
+        if not ROOT_SOCIAL_IMAGE_PATH.is_file():
+            errors.append(f"missing root social preview asset: {ROOT_SOCIAL_IMAGE_PATH.relative_to(ROOT)}")
+        elif SOCIAL_IMAGE_PATH.read_bytes() != ROOT_SOCIAL_IMAGE_PATH.read_bytes():
+            errors.append("web/site social preview image must match root brand asset byte-for-byte")
 
     all_ids = {page: parser.ids for page, parser in pages.items()}
     for page, parser in pages.items():
@@ -461,14 +600,39 @@ def main() -> int:
                 asset_versions.add(qs)
     if len(asset_versions) != 1 or "" in asset_versions:
         errors.append(f"inconsistent or missing asset cache-bust versions across site pages: {sorted(asset_versions)}")
-    app_shell = ROOT / "app" / "webApp" / "src" / "wasmJsMain" / "resources" / "index.html"
-    if app_shell.is_file():
-        app_shell_text = app_shell.read_text(encoding="utf-8")
+    if APP_SHELL.is_file():
+        app_shell_text = APP_SHELL.read_text(encoding="utf-8")
         app_css_match = re.search(r'/assets/css/site\.css\?([^"\']+)', app_shell_text)
         if app_css_match is None:
             errors.append("Web App shell missing versioned /assets/css/site.css reference")
         elif app_css_match.group(1) not in asset_versions:
             errors.append(f"Web App shell site.css version mismatch: {app_css_match.group(1)}")
+        app_parser = PageParser()
+        app_parser.feed(app_shell_text)
+        check_page_metadata(
+            app_parser,
+            app_shell_text,
+            str(APP_SHELL.relative_to(ROOT)),
+            "https://vabotham.com/app/",
+            errors,
+            require_manifest=False,
+        )
+        record_unique_metadata(app_parser, str(APP_SHELL.relative_to(ROOT)))
+        header_match = re.search(r'<header id="vabotham-public-header".*?</header>', app_shell_text, re.S)
+        footer_match = re.search(r'<footer id="vabotham-public-footer".*?</footer>', app_shell_text, re.S)
+        if header_match is None:
+            errors.append("Web App shell missing public header")
+        else:
+            header_html = header_match.group(0)
+            for marker in ('href="/"', ">Home<", 'href="/download"', ">Download<"):
+                if marker not in header_html:
+                    errors.append(f"Web App public header missing marker: {marker}")
+            if ">Features<" in header_html or 'href="/app/"' in header_html:
+                errors.append("Web App public header must not include Features dropdown or Open Web App CTA")
+        if footer_match is None:
+            errors.append("Web App shell missing public footer")
+        elif 'href="/download"' not in footer_match.group(0) or ">Download<" not in footer_match.group(0):
+            errors.append("Web App public footer must include Download link")
 
     site_headers = (SITE / "_headers").read_text(encoding="utf-8") if (SITE / "_headers").is_file() else ""
     root_hdr = re.search(r"(?m)^/\*\s*\n((?:[ \t]+.*\n?)*)", site_headers)
