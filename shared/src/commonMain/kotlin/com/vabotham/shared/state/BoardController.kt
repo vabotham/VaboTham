@@ -228,6 +228,7 @@ class BoardController(
     private var focusStatsReqGen = 0L
     private var focusCardsReqGen = 0L
     private var focusSessionsReqGen = 0L
+    private var reminderRefreshGen = 0L
     private var sessionJob = SupervisorJob(scope.coroutineContext[Job])
     private var sessionScope = CoroutineScope(scope.coroutineContext + sessionJob)
     private var pendingBoardReload: String? = null
@@ -360,6 +361,7 @@ class BoardController(
         focusStatsReqGen++
         focusCardsReqGen++
         focusSessionsReqGen++
+        reminderRefreshGen++
         agendaReqGen++
     }
 
@@ -733,6 +735,9 @@ class BoardController(
                                         pendingAgendaRefresh = true
                                         pendingFocusCardsRefresh = true
                                     }
+                                    if (msg.entity == "board" || msg.entity == "lane" || msg.entity == "card") {
+                                        pendingRemindersRefresh = true
+                                    }
                                 }
                                 msg.entity == "board" -> {
                                     pendingDelta = true
@@ -891,6 +896,7 @@ class BoardController(
     private fun applyBoardChanges(epoch: Long, boardId: String, changes: BoardChanges) {
         var deletedBoard = false
         var nextBoardId: String? = null
+        var refreshRemindersAfterDelta = false
         locked {
             if (epoch != sessionEpoch) return@locked
             val st = _state.value
@@ -929,12 +935,19 @@ class BoardController(
                     boards + changedBoard
                 }
             }
+            val archivedByDeltaIds = changes.cards
+                .filter { it.card.isArchived }
+                .mapTo(HashSet()) { it.card.id }
+            val activeIdsBefore = st.cards.mapTo(HashSet()) { it.card.id }
+            val archiveStateChanged = archivedByDeltaIds.isNotEmpty() ||
+                changes.cards.any { !it.card.isArchived && it.card.id !in activeIdsBefore }
             var lanes = st.lanes.filterNot { it.id in deleted }
             var cards = st.cards.filterNot { it.card.id in deleted }
             var archived = st.archivedCards.filterNot { it.card.id in deleted }
             var tags = st.tags.filterNot { it.id in deleted }
-            var reminders = st.reminders.filterNot { it.id in deleted }
-            var cardReminders = st.cardReminders.filterNot { it.id in deleted }
+            val reminders = st.reminders.filterNot { it.id in deleted || it.cardId in archivedByDeltaIds }
+            val remindersChanged = reminders != st.reminders
+            val cardReminders = st.cardReminders.filterNot { it.id in deleted }
             for (lane in changes.lanes) {
                 if (lane.id in deleted) continue
                 lanes = if (lanes.any { it.id == lane.id }) {
@@ -995,14 +1008,13 @@ class BoardController(
                     checklistItems = cv.checklistItems.filterNot { it.id in deleted },
                 )
             }
-            val archivedByDelta = changes.cards.filter { it.card.isArchived }.mapTo(HashSet()) { it.card.id }
             val existingById = st.cards.associateBy { it.card.id }
             val invalidPendingIds = st.pendingCardIds.filterTo(HashSet()) { id ->
-                id in deleted || id in archivedByDelta || existingById[id]?.card?.laneId in deleted
+                id in deleted || id in archivedByDeltaIds || existingById[id]?.card?.laneId in deleted
             }
             val eligiblePendingIds = st.pendingCardIds - invalidPendingIds
             val existingEligible = st.cards.filterNot {
-                it.card.id in deleted || it.card.id in archivedByDelta || it.card.laneId in deleted
+                it.card.id in deleted || it.card.id in archivedByDeltaIds || it.card.laneId in deleted
             }
             cards = mergePendingCards(cards, existingEligible, eligiblePendingIds)
             val sortedLanes = lanes.sortedBy { it.position }
@@ -1036,7 +1048,7 @@ class BoardController(
                         BoardDetail(board = updatedBoard, lanes = sortedLanes, tags = sortedTags, cards = sortedCards),
                     )
                 }
-                if (deleted.isNotEmpty()) cache.saveReminders(uid, reminders)
+                if (deleted.isNotEmpty() || remindersChanged) cache.saveReminders(uid, reminders)
                 if (st.archivedLoaded || archived.isNotEmpty()) {
                     cache.saveArchivedPage(
                         uid,
@@ -1045,8 +1057,17 @@ class BoardController(
                     )
                 }
             }
+            if (remindersChanged) hooks.onRemindersSynced(reminders)
+            if (archiveStateChanged) {
+                reminderRefreshGen++
+                refreshRemindersAfterDelta = true
+            }
         }
-        if (deletedBoard) loadWorkspace(selectBoardId = nextBoardId)
+        if (deletedBoard) {
+            loadWorkspace(selectBoardId = nextBoardId)
+        } else if (refreshRemindersAfterDelta) {
+            refreshReminders()
+        }
     }
 
     private fun startDueReminderTicker() {
@@ -1758,15 +1779,17 @@ class BoardController(
     }
 
     fun refreshReminders() {
-        val pair = locked {
+        val request = locked {
             if (activeUserId == null) return@locked null
-            sessionEpoch to sessionScope
+            reminderRefreshGen++
+            Triple(sessionEpoch, sessionScope, reminderRefreshGen)
         } ?: return
-        val (epoch, scope) = pair
+        val (epoch, scope, gen) = request
         scope.launch {
             try {
                 val rems = repo.listActiveReminders()
                 ifCurrentSession(epoch) {
+                    if (gen != reminderRefreshGen) return@ifCurrentSession
                     _state.update {
                         it.copy(
                             reminders = rems,
@@ -3197,8 +3220,14 @@ class BoardController(
                             st.copy(
                                 cards = st.cards.filterNot { it.card.id == cardId },
                                 archivedCards = listOf(updated) + st.archivedCards.filterNot { it.card.id == cardId },
+                                reminders = st.reminders.filterNot { it.cardId == cardId },
+                                dueReminders = st.dueReminders.filterNot { it.cardId == cardId },
                             )
                         }
+                        val remainingReminders = _state.value.reminders
+                        reminderRefreshGen++
+                        activeUserId?.let { cache.saveReminders(it, remainingReminders) }
+                        hooks.onRemindersSynced(remainingReminders)
                         showToast(uiMessage(UiMessageKey.CardArchived))
                     } else {
                         _state.update { st ->
@@ -3209,6 +3238,7 @@ class BoardController(
                         }
                         showToast(uiMessage(UiMessageKey.CardRestored))
                     }
+                    refreshReminders()
                     onSuccess()
                     scheduleAgendaRefreshIfLoaded()
                 }

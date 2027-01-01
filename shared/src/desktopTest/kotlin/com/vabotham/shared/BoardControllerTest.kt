@@ -42,6 +42,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -146,6 +147,8 @@ class BoardControllerTest {
         var getBoardCalls = 0
         var createBoardCalls = 0
         var listRemindersCalls = 0
+        var activeReminders: List<Reminder> = reminders
+        var listRemindersHandler: (suspend () -> List<Reminder>)? = null
 
         override val isOffline: StateFlow<Boolean> = offlineFlow
         override val lastSyncedAt: StateFlow<Long> = MutableStateFlow(0L)
@@ -357,7 +360,7 @@ class BoardControllerTest {
 
         override suspend fun listActiveReminders(): List<Reminder> {
             listRemindersCalls++
-            return reminders
+            return listRemindersHandler?.invoke() ?: activeReminders
         }
         override suspend fun listCardReminders(cardId: String): List<Reminder> =
             (reminders + createdReminders)
@@ -431,8 +434,10 @@ class BoardControllerTest {
         val scheduledReminders = mutableListOf<String>()
         val notificationConsentChanges = mutableListOf<Boolean>()
         var syncedReminders = 0
+        var lastSyncedReminders: List<Reminder> = emptyList()
         override fun onRemindersSynced(reminders: List<Reminder>) {
             syncedReminders++
+            lastSyncedReminders = reminders
         }
         override fun onNotificationConsentChanged(enabled: Boolean) {
             notificationConsentChanges += enabled
@@ -465,6 +470,184 @@ class BoardControllerTest {
         withTimeout(3_000) {
             while (controller.state.value.viewState != WorkspaceViewState.Board) delay(10)
         }
+    }
+
+    @Test
+    fun archivingCardRemovesAndRestoresActiveReminderScheduling() = runBlocking {
+        val trigger = UtcTime.formatUtcIsoEpoch(UtcTime.nowEpochSeconds() - 5)
+        val activeRem = reminder("r1", "c1", trigger)
+        val detail = BoardDetail(
+            board = board(),
+            lanes = listOf(lane("l1", "a1")),
+            cards = listOf(CardView(card("c1", "l1", "a1"))),
+        )
+        val repo = FakeRepo(detail, listOf(activeRem))
+        val hooks = RecordingHooks()
+        val cache = InMemoryWorkspaceCache()
+        val controller = BoardController(
+            repo,
+            hooks,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            dueTickMs = 10_000,
+            cache = cache,
+        )
+        controller.bindSession("u1", "u@example.test")
+        awaitBoard(controller)
+        withTimeout(2_000) {
+            while (controller.state.value.reminders.none { it.id == "r1" } || controller.state.value.dueReminders.none { it.id == "r1" }) {
+                delay(10)
+            }
+        }
+        val refreshGates = Channel<CompletableDeferred<List<Reminder>>>(Channel.UNLIMITED)
+        repo.listRemindersHandler = {
+            val gate = CompletableDeferred<List<Reminder>>()
+            refreshGates.send(gate)
+            gate.await()
+        }
+        repo.updateCardHandler = { id, patch ->
+            CardView(card(id, "l1", "a1").copy(isArchived = patch.isArchived ?: false))
+        }
+
+        var archivedDone = false
+        controller.setCardArchived("c1", true) { archivedDone = true }
+        withTimeout(2_000) { while (!archivedDone) delay(10) }
+        val archiveRefresh = withTimeout(2_000) { refreshGates.receive() }
+        assertTrue(controller.state.value.archivedCards.any { it.card.id == "c1" })
+        assertTrue(controller.state.value.reminders.none { it.id == "r1" })
+        assertTrue(controller.state.value.dueReminders.none { it.id == "r1" })
+        assertTrue(hooks.lastSyncedReminders.none { it.id == "r1" })
+        assertTrue(cache.loadReminders("u1").orEmpty().none { it.id == "r1" })
+        archiveRefresh.complete(emptyList())
+
+        var restoredDone = false
+        controller.setCardArchived("c1", false) { restoredDone = true }
+        withTimeout(2_000) { while (!restoredDone) delay(10) }
+        val restoreRefresh = withTimeout(2_000) { refreshGates.receive() }
+        restoreRefresh.complete(listOf(activeRem))
+        assertTrue(controller.state.value.cards.any { it.card.id == "c1" })
+        withTimeout(2_000) { while (controller.state.value.reminders.none { it.id == "r1" }) delay(10) }
+        assertTrue(controller.state.value.dueReminders.any { it.id == "r1" })
+        assertTrue(hooks.lastSyncedReminders.any { it.id == "r1" })
+        assertTrue(cache.loadReminders("u1").orEmpty().any { it.id == "r1" })
+        controller.close()
+    }
+
+    @Test
+    fun staleReminderRefreshCannotOverrideNewerArchiveOrRestoreState() = runBlocking {
+        val trigger = UtcTime.formatUtcIsoEpoch(UtcTime.nowEpochSeconds() - 5)
+        val activeRem = reminder("r1", "c1", trigger)
+        val detail = BoardDetail(
+            board = board(),
+            lanes = listOf(lane("l1", "a1")),
+            cards = listOf(CardView(card("c1", "l1", "a1"))),
+        )
+        val repo = FakeRepo(detail, listOf(activeRem))
+        val hooks = RecordingHooks()
+        val cache = InMemoryWorkspaceCache()
+        val controller = BoardController(
+            repo,
+            hooks,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            dueTickMs = 10_000,
+            cache = cache,
+        )
+        controller.bindSession("u1", "u@example.test")
+        awaitBoard(controller)
+        withTimeout(2_000) { while (controller.state.value.reminders.none { it.id == "r1" }) delay(10) }
+
+        val refreshGates = Channel<CompletableDeferred<List<Reminder>>>(Channel.UNLIMITED)
+        repo.listRemindersHandler = {
+            val gate = CompletableDeferred<List<Reminder>>()
+            refreshGates.send(gate)
+            gate.await()
+        }
+        repo.updateCardHandler = { id, patch ->
+            CardView(card(id, "l1", "a1").copy(isArchived = patch.isArchived ?: false))
+        }
+
+        var archivedDone = false
+        controller.setCardArchived("c1", true) { archivedDone = true }
+        withTimeout(2_000) { while (!archivedDone) delay(10) }
+        val staleArchiveRefresh = withTimeout(2_000) { refreshGates.receive() }
+        assertTrue(controller.state.value.reminders.none { it.id == "r1" })
+        assertTrue(cache.loadReminders("u1").orEmpty().none { it.id == "r1" })
+
+        var restoredDone = false
+        controller.setCardArchived("c1", false) { restoredDone = true }
+        withTimeout(2_000) { while (!restoredDone) delay(10) }
+        val restoreRefresh = withTimeout(2_000) { refreshGates.receive() }
+        restoreRefresh.complete(listOf(activeRem))
+        withTimeout(2_000) { while (controller.state.value.reminders.none { it.id == "r1" }) delay(10) }
+        assertTrue(controller.state.value.dueReminders.any { it.id == "r1" })
+        assertTrue(hooks.lastSyncedReminders.any { it.id == "r1" })
+        assertTrue(cache.loadReminders("u1").orEmpty().any { it.id == "r1" })
+
+        staleArchiveRefresh.complete(emptyList())
+        delay(150)
+        assertTrue(controller.state.value.reminders.any { it.id == "r1" })
+        assertTrue(controller.state.value.dueReminders.any { it.id == "r1" })
+        assertTrue(hooks.lastSyncedReminders.any { it.id == "r1" })
+        assertTrue(cache.loadReminders("u1").orEmpty().any { it.id == "r1" })
+        controller.close()
+    }
+
+    @Test
+    fun crossDeviceArchiveAndRestoreViaSseSyncsActiveReminders() = runBlocking {
+        val trigger = UtcTime.formatUtcIsoEpoch(UtcTime.nowEpochSeconds() - 5)
+        val activeRem = reminder("r1", "c1", trigger)
+        val detail = BoardDetail(
+            board = board().copy(syncRev = 1),
+            lanes = listOf(lane("l1", "a1")),
+            cards = listOf(CardView(card("c1", "l1", "a1"))),
+        )
+        val repo = FakeRepo(detail, listOf(activeRem))
+        val hooks = RecordingHooks()
+        val cache = InMemoryWorkspaceCache()
+        val controller = BoardController(
+            repo,
+            hooks,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            dueTickMs = 10_000,
+            cache = cache,
+        )
+        controller.bindSession("u1", "u@example.test")
+        awaitBoard(controller)
+        withTimeout(2_000) { while (controller.state.value.reminders.none { it.id == "r1" }) delay(10) }
+
+        repo.activeReminders = emptyList()
+        repo.boardChanges = BoardChanges(
+            syncRev = 2,
+            cards = listOf(CardView(card("c1", "l1", "a1").copy(isArchived = true))),
+        )
+        repo.eventsFlow.emit(SseMessage.Event(boardId = "b1", entity = "card", entityId = "c1", op = "upsert", rev = 2))
+        withTimeout(3_000) {
+            while (controller.state.value.cards.any { it.card.id == "c1" } ||
+                controller.state.value.reminders.any { it.id == "r1" }
+            ) {
+                delay(10)
+            }
+        }
+        assertTrue(controller.state.value.dueReminders.none { it.id == "r1" })
+        assertTrue(hooks.lastSyncedReminders.none { it.id == "r1" })
+        assertTrue(cache.loadReminders("u1").orEmpty().none { it.id == "r1" })
+
+        repo.activeReminders = listOf(activeRem)
+        repo.boardChanges = BoardChanges(
+            syncRev = 3,
+            cards = listOf(CardView(card("c1", "l1", "a1").copy(isArchived = false))),
+        )
+        repo.eventsFlow.emit(SseMessage.Event(boardId = "b1", entity = "card", entityId = "c1", op = "upsert", rev = 3))
+        withTimeout(3_000) {
+            while (controller.state.value.cards.none { it.card.id == "c1" } ||
+                controller.state.value.reminders.none { it.id == "r1" }
+            ) {
+                delay(10)
+            }
+        }
+        assertTrue(controller.state.value.dueReminders.any { it.id == "r1" })
+        assertTrue(hooks.lastSyncedReminders.any { it.id == "r1" })
+        assertTrue(cache.loadReminders("u1").orEmpty().any { it.id == "r1" })
+        controller.close()
     }
 
     @Test
@@ -2415,6 +2598,49 @@ class BoardControllerTest {
         assertEquals(UiMessage.Error("internal_error"), controller.state.value.toast?.message)
         assertEquals(null, controller.state.value.focusCardsError)
 
+        controller.close()
+    }
+
+    @Test
+    fun crossDeviceArchiveAndRestoreOnNonActiveBoardRefreshesActiveReminders() = runBlocking {
+        val trigger = UtcTime.formatUtcIsoEpoch(UtcTime.nowEpochSeconds() - 5)
+        val boardBReminder = reminder("r-b2", "c-b2", trigger)
+        val detail = BoardDetail(
+            board = board(),
+            lanes = listOf(lane("l1", "a1")),
+        )
+        val repo = FakeRepo(detail, listOf(boardBReminder))
+        val hooks = RecordingHooks()
+        val cache = InMemoryWorkspaceCache()
+        val controller = BoardController(
+            repo,
+            hooks,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            dueTickMs = 10_000,
+            cache = cache,
+        )
+        controller.bindSession("u1", "u@example.test")
+        awaitBoard(controller)
+        withTimeout(2_000) { while (controller.state.value.reminders.none { it.id == "r-b2" }) delay(10) }
+
+        repo.activeReminders = emptyList()
+        repo.eventsFlow.emit(SseMessage.Event(boardId = "b2", entity = "card", entityId = "c-b2", op = "upsert", rev = 5))
+        withTimeout(3_000) {
+            while (controller.state.value.reminders.any { it.id == "r-b2" } ||
+                controller.state.value.dueReminders.any { it.id == "r-b2" }
+            ) {
+                delay(10)
+            }
+        }
+        assertTrue(hooks.lastSyncedReminders.none { it.id == "r-b2" })
+        assertTrue(cache.loadReminders("u1").orEmpty().none { it.id == "r-b2" })
+
+        repo.activeReminders = listOf(boardBReminder)
+        repo.eventsFlow.emit(SseMessage.Event(boardId = "b2", entity = "card", entityId = "c-b2", op = "upsert", rev = 6))
+        withTimeout(3_000) { while (controller.state.value.reminders.none { it.id == "r-b2" }) delay(10) }
+        assertTrue(controller.state.value.dueReminders.any { it.id == "r-b2" })
+        assertTrue(hooks.lastSyncedReminders.any { it.id == "r-b2" })
+        assertTrue(cache.loadReminders("u1").orEmpty().any { it.id == "r-b2" })
         controller.close()
     }
 }
