@@ -65,8 +65,8 @@ body:
     id: version
     attributes:
       label: App or server version
-      description: Version from Settings → About (e.g. `0.1.16`) or commit SHA.
-      placeholder: "0.1.16"
+      description: Version from Settings → About (e.g. `x.y.z`) or commit SHA.
+      placeholder: "x.y.z"
     validations:
       required: true
 

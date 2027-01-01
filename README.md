@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/vabotham/VaboTham/actions/workflows/ci.yml"><img src="https://github.com/vabotham/VaboTham/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status" /></a>
   <a href="https://github.com/vabotham/VaboTham/releases/latest"><img src="https://img.shields.io/github/v/release/vabotham/VaboTham?style=flat-square" alt="Latest release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg?style=flat-square" alt="AGPL-3.0-or-later license" /></a>
   <a href="https://vabotham.com"><img src="https://img.shields.io/badge/website-vabotham.com-blue.svg?style=flat-square" alt="VaboTham website" /></a>
@@ -50,7 +51,7 @@ VaboTham is an open-source, privacy-first personal task organizer for planning b
 ## Features
 
 - **Boards, Lists & Tasks:** Customizable board colors and subtle backgrounds, collapsible lists, list task limits, Done-list completion flow, tag filtering, checklists, and Markdown notes with live preview.
-- **Trello Import & Templates:** Import existing Trello `.json` boards or start from localized templates (*Simple board*, *Weekly planner*, *Daily routines*, *Study & learning*, *Weekly review*).
+- **Trello Import, Duplicate & Templates:** Import existing Trello `.json` boards or start from localized board templates (*Simple board*, *Weekly planner*, *Daily routines*, *Study & learning*, *Weekly review*), save tasks as reusable templates, and duplicate a task with the details you want (description, tags, checklist).
 - **Agenda & Reminders:** Cross-board Overdue / Today / Upcoming Agenda view plus Google Keep–style one-time and repeating reminders (`Daily`, `Weekly`, `Monthly`, `Yearly`) with native Android alarms and Windows/Linux desktop notifications.
 - **Focus Timer & Insights:** Calm countdown timer with offline queueing and crash recovery, daily stacked breakdown chart, top-10 time-by-task summary, session history with 1-click repeat, and an unfiltered 12-month activity heatmap.
 - **Real-Time Multi-Device Sync:** Live server-sent events (SSE) with delta sync, compensating Undo/Redo, and per-user offline read-only cache.
