@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM postgres:18-bookworm
+FROM postgres:19-bookworm
 
 ARG TARGETARCH
 ARG AGE_VERSION=1.4.0
