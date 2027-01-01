@@ -44,6 +44,25 @@ import com.vabotham.shared.ui.theme.contrastRatio
 import org.jetbrains.compose.resources.stringResource
 import com.vabotham.shared.ui.theme.KntRadii
 
+internal fun duplicateCardDefaultTitle(
+    baseTitle: String,
+    isTemplate: Boolean,
+    copySuffix: String,
+): String {
+    if (isTemplate) return baseTitle
+    val normalizedSuffix = copySuffix.trim()
+    if (normalizedSuffix.isEmpty()) {
+        return Validation.utf8Truncate(baseTitle, Validation.MAX_CARD_TITLE_LEN)
+    }
+    val suffix = " $normalizedSuffix"
+    val baseLimit = Validation.MAX_CARD_TITLE_LEN - Validation.utf8ByteLength(suffix)
+    if (baseLimit <= 0) {
+        return Validation.utf8Truncate(normalizedSuffix, Validation.MAX_CARD_TITLE_LEN)
+    }
+    val truncatedBase = Validation.utf8Truncate(baseTitle, baseLimit).trimEnd()
+    return if (truncatedBase.isEmpty()) normalizedSuffix else "$truncatedBase$suffix"
+}
+
 @Composable
 fun DuplicateCardDialog(
     source: CardView,
@@ -57,8 +76,7 @@ fun DuplicateCardDialog(
     val c = KntTheme.colors
     val copySuffix = stringResource(Res.string.card_copy_suffix)
     val defaultTitle = remember(source.card.id, source.card.isTemplate, copySuffix) {
-        val base = source.card.title
-        if (source.card.isTemplate) base else "$base $copySuffix".take(Validation.MAX_CARD_TITLE_LEN)
+        duplicateCardDefaultTitle(source.card.title, source.card.isTemplate, copySuffix)
     }
     var title by remember(source.card.id) { mutableStateOf(defaultTitle) }
     var targetLaneId by remember(source.card.id) {
@@ -91,7 +109,7 @@ fun DuplicateCardDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = {
-                        title = it.take(Validation.MAX_CARD_TITLE_LEN)
+                        title = Validation.utf8Truncate(it, Validation.MAX_CARD_TITLE_LEN)
                         titleError = null
                     },
                     singleLine = true,

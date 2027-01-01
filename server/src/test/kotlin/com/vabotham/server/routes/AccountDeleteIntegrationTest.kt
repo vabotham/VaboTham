@@ -8,6 +8,7 @@ import com.vabotham.server.auth.ClerkAuth
 import com.vabotham.server.auth.ClerkDeleteResult
 import com.vabotham.server.auth.ClerkUserStatus
 import com.vabotham.server.auth.JwksFetcher
+import com.vabotham.server.auth.JwtVerifier
 import com.vabotham.server.auth.TEST_AUDIENCE
 import com.vabotham.server.auth.TEST_AZP
 import com.vabotham.server.auth.TEST_ISSUER
@@ -48,6 +49,7 @@ import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import java.sql.DriverManager
 import java.time.Instant
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -752,14 +754,104 @@ class AccountDeleteIntegrationTest {
         }
     }
 
+
+    @Test
+    fun staleMissingClosesStreamsEvenWhenWipeFails() = runBlocking {
+        val u = "del_stale_close_${System.nanoTime()}"
+        val closed = CopyOnWriteArrayList<String>()
+        val staleAt = UtcTime.formatUtcIsoEpoch(Instant.now().minusSeconds(600).epochSecond)
+        dataSource.connection.use { c ->
+            c.prepareStatement(
+                "INSERT INTO boards (id, user_id, name, template) VALUES (?::uuid, ?, 'Stale', 'blank')",
+            ).use { ps ->
+                ps.setString(1, UuidV7.generate())
+                ps.setString(2, u)
+                ps.executeUpdate()
+            }
+            c.prepareStatement(
+                "INSERT INTO pending_account_deletions (user_id, requested_at, active_count, clerk_deleted, db_deleted) " +
+                    "VALUES (?, ?::timestamptz, 1, FALSE, FALSE)",
+            ).use { ps ->
+                ps.setString(1, u)
+                ps.setString(2, staleAt)
+                ps.executeUpdate()
+            }
+        }
+        val suffix = System.nanoTime().toString().takeLast(12)
+        val fn = "test_fail_wipe_$suffix"
+        val trg = "test_fail_wipe_trg_$suffix"
+        dataSource.connection.use { c ->
+            c.createStatement().use { st ->
+                st.execute(
+                    "CREATE OR REPLACE FUNCTION $fn() RETURNS trigger AS \$\$ " +
+                        "BEGIN IF OLD.user_id = '$u' THEN RAISE EXCEPTION 'wipe failed'; END IF; RETURN OLD; END; " +
+                        "\$\$ LANGUAGE plpgsql",
+                )
+                st.execute("CREATE TRIGGER $trg BEFORE DELETE ON boards FOR EACH ROW EXECUTE FUNCTION $fn()")
+            }
+        }
+        val service = AccountDeletionService(
+            dataSource = dataSource,
+            clerkDeleter = object : ClerkAccountDeleter {
+                override fun deleteUser(userId: String) = ClerkDeleteResult.Deleted
+                override fun checkUserStatus(userId: String) = ClerkUserStatus.Missing
+            },
+            streamCloser = object : com.vabotham.server.events.UserStreamCloser {
+                override suspend fun closeUser(userId: String) {
+                    closed += userId
+                }
+            },
+            nowProvider = { Instant.now() },
+        )
+        try {
+            val sweep = service.sweepPendingDeletions()
+            assertTrue(sweep.lockAcquired)
+            assertEquals(1, sweep.staleFailed)
+            assertTrue(closed.contains(u), "streams must close once Clerk deletion is confirmed even if DB wipe fails")
+            dataSource.connection.use { c ->
+                c.prepareStatement("SELECT clerk_deleted FROM pending_account_deletions WHERE user_id = ?").use { ps ->
+                    ps.setString(1, u)
+                    ps.executeQuery().use { rs ->
+                        assertTrue(rs.next())
+                        assertTrue(rs.getBoolean(1))
+                    }
+                }
+            }
+        } finally {
+            dataSource.connection.use { c ->
+                c.createStatement().use { st ->
+                    st.execute("DROP TRIGGER IF EXISTS $trg ON boards")
+                    st.execute("DROP FUNCTION IF EXISTS $fn()")
+                }
+                c.prepareStatement("DELETE FROM pending_account_deletions WHERE user_id = ?").use { ps ->
+                    ps.setString(1, u)
+                    ps.executeUpdate()
+                }
+                c.prepareStatement("DELETE FROM boards WHERE user_id = ?").use { ps ->
+                    ps.setString(1, u)
+                    ps.executeUpdate()
+                }
+            }
+        }
+    }
+
     @Test
     fun maxLifetimeDesktopTokenRemainsBlockedAcrossSweepUntilExpiredAndPoolSafeDuringCloseUser() {
         val u = "del_max_ttl_${System.nanoTime()}"
         val startEpoch = Instant.now().epochSecond
+        assertEquals(
+            JwtVerifier.MAX_TOKEN_TTL_SECS + 2 * JwtVerifier.CLOCK_LEEWAY_SECS,
+            AccountDeletionService.DEFAULT_TOMBSTONE_RETENTION_SECONDS,
+        )
         val maxExpToken = TestJwt.signJwt(
             TestKeys.key1,
             TEST_KID_1,
-            TestJwt.claimsJson(sub = u, email = "$u@example.test", exp = startEpoch + com.vabotham.server.auth.JwtVerifier.MAX_TOKEN_TTL_SECS, nbf = startEpoch - 5),
+            TestJwt.claimsJson(
+                sub = u,
+                email = "$u@example.test",
+                exp = startEpoch + JwtVerifier.MAX_TOKEN_TTL_SECS + JwtVerifier.CLOCK_LEEWAY_SECS,
+                nbf = startEpoch - 5,
+            ),
         )
         var currentEpoch = startEpoch
         val dynamicAuth = buildTestAuth(
@@ -789,8 +881,8 @@ class AccountDeleteIntegrationTest {
                     }.status,
                 )
 
-                // Even at 23h58m, tombstone stays and blocks the max-TTL Desktop OAuth token.
-                val beforeExpiry = Instant.ofEpochSecond(startEpoch + com.vabotham.server.auth.JwtVerifier.MAX_TOKEN_TTL_SECS - 100L)
+                // Even late in the token lifetime, tombstone stays and blocks the max-TTL Desktop OAuth token.
+                val beforeExpiry = Instant.ofEpochSecond(startEpoch + JwtVerifier.MAX_TOKEN_TTL_SECS - 100L)
                 currentEpoch = beforeExpiry.epochSecond
                 Database.createDataSource(config.copy(dbPoolSize = 1)).use { singlePool ->
                     var acquiredInsideClose = false
@@ -828,7 +920,7 @@ class AccountDeleteIntegrationTest {
                     }.status,
                 )
 
-                // Once retention > MAX_TOKEN_TTL_SECS + CLOCK_LEEWAY_SECS passes, tombstone prunes AND JWT itself is expired.
+                // Once retention > MAX_TOKEN_TTL_SECS + 2 * CLOCK_LEEWAY_SECS passes, tombstone prunes AND JWT itself is expired.
                 val afterRetention = Instant.ofEpochSecond(startEpoch + AccountDeletionService.DEFAULT_TOMBSTONE_RETENTION_SECONDS + 30L)
                 currentEpoch = afterRetention.epochSecond
                 AccountDeletionService(dataSource, nowProvider = { afterRetention }).sweepPendingDeletions()

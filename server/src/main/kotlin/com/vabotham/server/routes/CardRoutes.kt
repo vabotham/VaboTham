@@ -149,6 +149,12 @@ fun Route.cardRoutes(db: Db, events: EventPublisher) {
 
         val result = db.txForUser(uid) { conn ->
             val boardId = conn.lockActiveCard(cardId, uid)
+            val laneIsDone = conn.query(
+                "SELECT COALESCE(l.is_done, FALSE) AS is_done FROM cards c " +
+                    "JOIN lanes l ON l.id = c.lane_id AND l.user_id = c.user_id " +
+                    "WHERE c.id = \$1::uuid AND c.user_id = \$2 AND c.deleted_at IS NULL AND l.deleted_at IS NULL",
+                cardId, uid,
+            ).firstOrNull()?.bool("is_done") ?: throw ApiException.notFound()
             val rows = conn.query(
                 "SELECT $CARD_COLS FROM cards WHERE id = \$1::uuid AND user_id = \$2 AND deleted_at IS NULL",
                 cardId, uid,
@@ -199,14 +205,6 @@ fun Route.cardRoutes(db: Db, events: EventPublisher) {
                     if (tplCnt >= Limits.MAX_TEMPLATES_PER_BOARD) {
                         throw ApiException.quotaExceeded("maximum of $Limits.MAX_TEMPLATES_PER_BOARD templates per board reached")
                     }
-                    // Templates do not stay archived or keep active reminders/due-date noise.
-                    archived = false
-                    dueAt = ""
-                    conn.execute(
-                        "UPDATE reminders SET dismissed_at = \$1::timestamptz, updated_at = \$1::timestamptz " +
-                            "WHERE card_id = \$2::uuid AND user_id = \$3 AND deleted_at IS NULL AND dismissed_at IS NULL",
-                        now, cardId, uid,
-                    )
                 } else if (!isTemplate && !archived) {
                     val activeCnt = conn.query(
                         "SELECT COUNT(*)::bigint AS cnt FROM cards WHERE board_id = \$1::uuid AND user_id = \$2 " +
@@ -219,13 +217,22 @@ fun Route.cardRoutes(db: Db, events: EventPublisher) {
                 }
             }
             if (isTemplate) {
+                // Templates do not stay archived or keep active reminders/due-date noise.
                 archived = false
+                dueAt = ""
+                conn.execute(
+                    "UPDATE reminders SET dismissed_at = \$1::timestamptz, updated_at = \$1::timestamptz " +
+                        "WHERE card_id = \$2::uuid AND user_id = \$3 AND deleted_at IS NULL AND dismissed_at IS NULL",
+                    now, cardId, uid,
+                )
             }
             val updated = conn.query(
                 "UPDATE cards SET title = \$1, description_md = \$2, " +
-                    "due_at = CAST(NULLIF(\$3, '') AS timestamptz), is_archived = \$4, is_template = \$5, updated_at = \$6::timestamptz " +
-                    "WHERE id = \$7::uuid AND user_id = \$8 AND deleted_at IS NULL RETURNING $CARD_COLS",
-                title, desc, dueAt, archived, isTemplate, now, cardId, uid,
+                    "due_at = CAST(NULLIF(\$3, '') AS timestamptz), is_archived = \$4, is_template = \$5, " +
+                    "completed_at = CASE WHEN \$5::boolean THEN NULL WHEN \$6::boolean THEN COALESCE(completed_at, \$7::timestamptz) ELSE NULL END, " +
+                    "updated_at = \$7::timestamptz " +
+                    "WHERE id = \$8::uuid AND user_id = \$9 AND deleted_at IS NULL RETURNING $CARD_COLS",
+                title, desc, dueAt, archived, isTemplate, laneIsDone, now, cardId, uid,
             )
             if (updated.isEmpty()) throw ApiException.notFound()
 
@@ -306,7 +313,8 @@ fun Route.cardRoutes(db: Db, events: EventPublisher) {
             val updated = if (targetIsDone) {
                 conn.query(
                     "UPDATE cards SET lane_id = \$1::uuid, position = \$2, " +
-                        "completed_at = COALESCE(completed_at, \$3::timestamptz), updated_at = \$3::timestamptz " +
+                        "completed_at = CASE WHEN COALESCE(is_template, FALSE) = FALSE " +
+                        "THEN COALESCE(completed_at, \$3::timestamptz) ELSE NULL END, updated_at = \$3::timestamptz " +
                         "WHERE id = \$4::uuid AND user_id = \$5 AND deleted_at IS NULL RETURNING $CARD_COLS",
                     targetLaneId, newPos, now, cardId, uid,
                 )
@@ -368,10 +376,12 @@ fun Route.cardRoutes(db: Db, events: EventPublisher) {
             val laneId = current[0].str("lane_id")
             conn.lockActiveBoard(boardId, uid)
             val lockedLane = conn.query(
-                "SELECT 1 FROM lanes WHERE id = \$1::uuid AND user_id = \$2 AND deleted_at IS NULL FOR UPDATE",
+                "SELECT COALESCE(is_done, FALSE) AS is_done FROM lanes " +
+                    "WHERE id = \$1::uuid AND user_id = \$2 AND deleted_at IS NULL FOR UPDATE",
                 laneId, uid,
             )
             if (lockedLane.isEmpty()) throw ApiException.notFound()
+            val laneIsDone = lockedLane[0].bool("is_done")
             val lockedCard = conn.query(
                 "SELECT is_archived, COALESCE(is_template, FALSE) AS is_template FROM cards WHERE id = \$1::uuid AND user_id = \$2 AND deleted_at IS NOT NULL FOR UPDATE",
                 cardId, uid,
@@ -398,10 +408,12 @@ fun Route.cardRoutes(db: Db, events: EventPublisher) {
                     throw ApiException.quotaExceeded("maximum of $Limits.MAX_TEMPLATES_PER_BOARD templates per board reached")
                 }
             }
+            val now = UtcTime.nowUtcIso()
             val rows = conn.query(
-                "UPDATE cards SET deleted_at = NULL, updated_at = \$1::timestamptz " +
+                "UPDATE cards SET deleted_at = NULL, updated_at = \$1::timestamptz, " +
+                    "completed_at = CASE WHEN \$4::boolean THEN NULL WHEN \$5::boolean THEN COALESCE(completed_at, \$1::timestamptz) ELSE NULL END " +
                     "WHERE id = \$2::uuid AND user_id = \$3 AND deleted_at IS NOT NULL RETURNING $CARD_COLS",
-                UtcTime.nowUtcIso(), cardId, uid,
+                now, cardId, uid, isTemplate, laneIsDone,
             )
             if (rows.isEmpty()) throw ApiException.notFound()
             rows[0]
@@ -512,9 +524,13 @@ fun Route.cardRoutes(db: Db, events: EventPublisher) {
                 targetLaneId, uid,
             ).firstOrNull()?.str("position")
             val pos = rankBetween(ref, null)
-            val defaultTitle = src.str("title").let { t ->
-                if (src.bool("is_template")) t else "$t (copy)"
-            }.take(Validation.MAX_CARD_TITLE_LEN)
+            val defaultTitle = if (src.bool("is_template")) {
+                src.str("title")
+            } else {
+                val suffix = " (copy)"
+                val baseLimit = Validation.MAX_CARD_TITLE_LEN - suffix.toByteArray(Charsets.UTF_8).size
+                Validation.utf8Truncate(src.str("title"), baseLimit).trimEnd() + suffix
+            }
             val finalTitle = requestedTitle ?: defaultTitle
             val finalDesc = if (includeDescription) src.strOrNull("description_md") ?: "" else ""
             val now = UtcTime.nowUtcIso()

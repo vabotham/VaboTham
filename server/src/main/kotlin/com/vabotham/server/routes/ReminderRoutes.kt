@@ -33,23 +33,25 @@ private suspend fun transitionReminder(
                 "UPDATE reminders r SET snoozed_until = \$1::timestamptz, fired_at = NULL, " +
                     "updated_at = \$2::timestamptz FROM cards c " +
                     "WHERE r.id = \$3::uuid AND r.user_id = \$4 AND r.deleted_at IS NULL " +
-                    "AND r.dismissed_at IS NULL AND c.id = r.card_id AND c.user_id = r.user_id AND c.deleted_at IS NULL RETURNING $REMINDER_JOIN_COLS",
+                    "AND r.dismissed_at IS NULL AND c.id = r.card_id AND c.user_id = r.user_id AND c.deleted_at IS NULL " +
+                    "AND COALESCE(c.is_template, FALSE) = FALSE RETURNING $REMINDER_JOIN_COLS",
                 snoozedUntil, now, reminderId, uid,
             )
             "fire" -> conn.query(
                 "UPDATE reminders r SET fired_at = COALESCE(r.fired_at, \$1::timestamptz), " +
                     "updated_at = CASE WHEN r.fired_at IS NULL THEN \$1::timestamptz ELSE r.updated_at END " +
                     "FROM cards c WHERE r.id = \$2::uuid AND r.user_id = \$3 AND r.deleted_at IS NULL " +
-                    "AND r.dismissed_at IS NULL AND c.id = r.card_id AND c.user_id = r.user_id AND c.deleted_at IS NULL RETURNING $REMINDER_JOIN_COLS",
+                    "AND r.dismissed_at IS NULL AND c.id = r.card_id AND c.user_id = r.user_id AND c.deleted_at IS NULL " +
+                    "AND COALESCE(c.is_template, FALSE) = FALSE RETURNING $REMINDER_JOIN_COLS",
                 now, reminderId, uid,
             )
             else -> {
                 val current = conn.query(
                     "SELECT r.repeat_rule, r.tz_offset_minutes, r.repeat_anchor_day, " +
-                        utc("r.trigger_at", "trigger_at") + " " +
+                        utc("r.trigger_at", "trigger_at") + ", r.trigger_at::text AS trigger_at_exact " +
                         "FROM reminders r JOIN cards c ON c.id = r.card_id AND c.user_id = r.user_id " +
                         "WHERE r.id = \$1::uuid AND r.user_id = \$2 AND r.deleted_at IS NULL " +
-                        "AND r.dismissed_at IS NULL AND c.deleted_at IS NULL",
+                        "AND r.dismissed_at IS NULL AND c.deleted_at IS NULL AND COALESCE(c.is_template, FALSE) = FALSE",
                     reminderId, uid,
                 )
                 if (current.isEmpty()) throw ApiException.notFound()
@@ -57,6 +59,7 @@ private suspend fun transitionReminder(
                 val tzOffset = current[0].intOrNull("tz_offset_minutes") ?: 0
                 val storedAnchorDay = current[0].intOrNull("repeat_anchor_day")
                 val trigger = current[0].str("trigger_at")
+                val exactTrigger = current[0].str("trigger_at_exact")
                 val effectiveAnchor = storedAnchorDay ?: if (repeat == "monthly" || repeat == "yearly") {
                     UtcTime.localDayForUtcIso(trigger, tzOffset)
                 } else null
@@ -68,13 +71,15 @@ private suspend fun transitionReminder(
                             "repeat_anchor_day = COALESCE(r.repeat_anchor_day, \$6) " +
                             "FROM cards c WHERE r.id = \$3::uuid AND r.user_id = \$4 AND r.deleted_at IS NULL " +
                             "AND r.dismissed_at IS NULL AND r.trigger_at = \$5::timestamptz " +
-                            "AND c.id = r.card_id AND c.user_id = r.user_id AND c.deleted_at IS NULL RETURNING $REMINDER_JOIN_COLS",
-                        nextIso, now, reminderId, uid, trigger, effectiveAnchor,
+                            "AND c.id = r.card_id AND c.user_id = r.user_id AND c.deleted_at IS NULL " +
+                            "AND COALESCE(c.is_template, FALSE) = FALSE RETURNING $REMINDER_JOIN_COLS",
+                        nextIso, now, reminderId, uid, exactTrigger, effectiveAnchor,
                     )
                     if (updated.isEmpty()) {
                         updated = conn.query(
                             "SELECT $REMINDER_JOIN_COLS FROM reminders r JOIN cards c ON c.id = r.card_id AND c.user_id = r.user_id " +
-                                "WHERE r.id = \$1::uuid AND r.user_id = \$2 AND r.deleted_at IS NULL AND c.deleted_at IS NULL",
+                                "WHERE r.id = \$1::uuid AND r.user_id = \$2 AND r.deleted_at IS NULL AND c.deleted_at IS NULL " +
+                                "AND COALESCE(c.is_template, FALSE) = FALSE",
                             reminderId, uid,
                         )
                     }
@@ -83,7 +88,8 @@ private suspend fun transitionReminder(
                     conn.query(
                         "UPDATE reminders r SET dismissed_at = \$1::timestamptz, updated_at = \$1::timestamptz " +
                             "FROM cards c WHERE r.id = \$2::uuid AND r.user_id = \$3 AND r.deleted_at IS NULL " +
-                            "AND r.dismissed_at IS NULL AND c.id = r.card_id AND c.user_id = r.user_id AND c.deleted_at IS NULL RETURNING $REMINDER_JOIN_COLS",
+                            "AND r.dismissed_at IS NULL AND c.id = r.card_id AND c.user_id = r.user_id AND c.deleted_at IS NULL " +
+                            "AND COALESCE(c.is_template, FALSE) = FALSE RETURNING $REMINDER_JOIN_COLS",
                         now, reminderId, uid,
                     )
                 }
@@ -105,8 +111,9 @@ fun Route.reminderRoutes(db: Db, events: EventPublisher) {
                 "SELECT $REMINDER_JOIN_COLS FROM reminders r JOIN cards c ON c.id = r.card_id AND c.user_id = r.user_id " +
                     "WHERE r.user_id = \$1 AND r.deleted_at IS NULL AND r.dismissed_at IS NULL " +
                     "AND c.deleted_at IS NULL AND COALESCE(c.is_template, FALSE) = FALSE " +
+                    "AND COALESCE(c.is_archived, FALSE) = FALSE " +
                     "ORDER BY COALESCE(r.snoozed_until, r.trigger_at) ASC LIMIT \$2",
-                uid, Limits.MAX_LIST_LIMIT,
+                uid, Limits.MAX_REMINDERS_PER_USER,
             )
         }
         call.respondJson(rowsToJsonArray(rows))
@@ -121,6 +128,7 @@ fun Route.reminderRoutes(db: Db, events: EventPublisher) {
             conn.query(
                 "SELECT $REMINDER_JOIN_COLS FROM reminders r JOIN cards c ON c.id = r.card_id AND c.user_id = r.user_id " +
                     "WHERE r.card_id = \$1::uuid AND r.user_id = \$2 AND r.deleted_at IS NULL " +
+                    "AND COALESCE(c.is_template, FALSE) = FALSE " +
                     "ORDER BY COALESCE(r.snoozed_until, r.trigger_at) ASC LIMIT \$3",
                 cardId, uid, Limits.MAX_LIST_LIMIT,
             )
@@ -170,6 +178,13 @@ fun Route.reminderRoutes(db: Db, events: EventPublisher) {
         val result = db.txForUser(uid) { conn ->
             conn.lockUserQuota("reminder_quota", uid)
             val boardId = conn.lockActiveCard(cardId, uid)
+            val cardIsTemplate = conn.query(
+                "SELECT COALESCE(is_template, FALSE) AS is_template FROM cards WHERE id = \$1::uuid AND user_id = \$2",
+                cardId, uid,
+            ).firstOrNull()?.bool("is_template") ?: throw ApiException.notFound()
+            if (cardIsTemplate) {
+                throw ApiException.validation("reminders cannot be created for template cards")
+            }
             val existing = conn.query(
                 "SELECT $REMINDER_JOIN_COLS FROM reminders r JOIN cards c ON c.id = r.card_id AND c.user_id = r.user_id WHERE r.id = \$1::uuid",
                 reminderId,

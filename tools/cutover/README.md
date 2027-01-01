@@ -33,6 +33,7 @@ Expected green gates:
 - Required env: `DATABASE_URL` (non-local hosts require `sslmode=require`/`verify-ca`/`verify-full`), `CLERK_ISSUER`, `CLERK_JWKS_URL`.
 - See [`server/.env.example`](../../server/.env.example) for optional settings (`CLERK_SECRET_KEY`, `ALLOWED_ORIGINS`, `MAX_BODY_BYTES`, `TRUST_PROXY_HOPS`, `SERVER_ADDR`, `PORT`, `DB_POOL_SIZE`, `MIGRATE_ON_STARTUP`, `INSTANCE_ID`, `REDIS_URL`, `REDIS_CLUSTER`, `REDIS_IP_HMAC_SECRET`, `REDIS_FAIL_OPEN`, `PURGE_RETENTION_DAYS`, `METRICS_TOKEN`, `ALERT_WEBHOOK_URL`).
 - Keep 1 replica when `REDIS_URL` is unset, or scale horizontally when `REDIS_URL` (+ `REDIS_CLUSTER=true` when using Cluster Mode) and `REDIS_IP_HMAC_SECRET` are configured. Healthcheck `/health` (`$PORT`, default `3001`).
+- `--purge-deleted` uses the configured Valkey backplane when `REDIS_URL` is set so it can broadcast `close_user` stream closures/tombstones; an unreachable Valkey fails loudly like server startup.
 - Optional encrypted PostgreSQL backups: see [`tools/backup/README.md`](../backup/README.md) for the `pg_dump` → `age` → S3-compatible bucket cron container and restore drill scripts.
 
 ## 3. Deploy and verify
@@ -40,7 +41,7 @@ Expected green gates:
 1. Start `server/Dockerfile` on your container host (run `--migrate-only` first if `MIGRATE_ON_STARTUP=false`).
 2. Confirm startup logs show:
    - `Ktor server started on 0.0.0.0:<port>`
-   - Flyway `Successfully baselined schema with version: 5` (existing pre-Flyway DB), then `V6–V22` applied, or migrations `V1..V22` applied (fresh DB)
+   - Flyway `Successfully baselined schema with version: 5` (existing pre-Flyway DB), then `V6–V23` applied, or migrations `V1..V23` applied (fresh DB)
    - No `Config error` / `Database startup error`
 3. Verify health and smoke:
 

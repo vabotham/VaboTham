@@ -124,6 +124,7 @@ class MigrationIntegrationTest {
                     Triple("20", "SQL", true),
                     Triple("21", "SQL", true),
                     Triple("22", "SQL", true),
+                    Triple("23", "SQL", true),
                 ),
                 history,
             )
@@ -331,6 +332,7 @@ class MigrationIntegrationTest {
                     Triple("20", "SQL", true),
                     Triple("21", "SQL", true),
                     Triple("22", "SQL", true),
+                    Triple("23", "SQL", true),
                 ),
                 historyRows(db),
             )
@@ -687,4 +689,77 @@ class MigrationIntegrationTest {
             return snapshot
         }
     }
+    @Test
+    fun v23BackfillsMissingCompletedAtOnDoneLaneCards() {
+        val db = createDatabase("v23_backfill")
+        val config = configFor(db)
+        org.flywaydb.core.Flyway.configure()
+            .dataSource(jdbcUrl(db), "postgres", "")
+            .locations("classpath:db/migration")
+            .target("22")
+            .load()
+            .migrate()
+        DriverManager.getConnection(jdbcUrl(db), "postgres", "").use { c ->
+            c.createStatement().use { st ->
+                st.execute(
+                    """
+                    INSERT INTO boards (id, user_id, name, template)
+                    VALUES ('aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaad', 'legacy-completed', 'Legacy Completed', 'blank')
+                    """.trimIndent(),
+                )
+                st.execute(
+                    """
+                    INSERT INTO lanes (id, user_id, board_id, name, position, is_done)
+                    VALUES ('bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbd', 'legacy-completed',
+                            'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaad', 'Done', 'a', TRUE)
+                    """.trimIndent(),
+                )
+                st.execute(
+                    """
+                    INSERT INTO cards (id, user_id, board_id, lane_id, title, position, completed_at)
+                    VALUES ('cccccccc-cccc-7ccc-8ccc-cccccccccccd', 'legacy-completed',
+                            'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaad',
+                            'bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbd',
+                            'Imported Done', 'a', NULL)
+                    """.trimIndent(),
+                )
+                st.execute(
+                    """
+                    INSERT INTO boards (id, user_id, name, template, deleted_at)
+                    VALUES ('aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaae', 'legacy-completed',
+                            'Deleted Done Board', 'blank', NOW())
+                    """.trimIndent(),
+                )
+                st.execute(
+                    """
+                    INSERT INTO lanes (id, user_id, board_id, name, position, is_done, deleted_at)
+                    VALUES ('bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbe', 'legacy-completed',
+                            'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaae', 'Done', 'a', TRUE, NOW())
+                    """.trimIndent(),
+                )
+                st.execute(
+                    """
+                    INSERT INTO cards (id, user_id, board_id, lane_id, title, position, completed_at, deleted_at)
+                    VALUES ('cccccccc-cccc-7ccc-8ccc-ccccccccccce', 'legacy-completed',
+                            'aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaae',
+                            'bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbe',
+                            'Deleted Done', 'a', NULL, NOW())
+                    """.trimIndent(),
+                )
+            }
+        }
+        Database.createDataSource(config).use { ds ->
+            Migrations.migrate(ds)
+            assertEquals(
+                listOf("true", "true"),
+                queryStrings(
+                    db,
+                    "SELECT (completed_at IS NOT NULL)::text FROM cards " +
+                        "WHERE id IN ('cccccccc-cccc-7ccc-8ccc-cccccccccccd', 'cccccccc-cccc-7ccc-8ccc-ccccccccccce') " +
+                        "ORDER BY id",
+                ),
+            )
+        }
+    }
+
 }

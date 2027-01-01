@@ -202,6 +202,12 @@ class EdgeProtectionTest {
                     assertNull(events.headers[HttpHeaders.CacheControl])
                     assertSecurityHeaders(events.headers)
 
+                    val nonCanonicalEvents = client.get("http://localhost//events") {
+                        header(HttpHeaders.Authorization, "Bearer ${token(sub = "events-user")}")
+                    }
+                    assertEquals(HttpStatusCode.OK, nonCanonicalEvents.status)
+                    assertNull(nonCanonicalEvents.headers[HttpHeaders.CacheControl])
+
                     val normal = client.get("/health")
                     assertEquals("no-store", normal.headers[HttpHeaders.CacheControl])
                 }
@@ -433,6 +439,63 @@ class EdgeProtectionTest {
                         """{"error":{"code":"payload_too_large","message":"request body exceeds maximum allowed size"}}""",
                         chunked.bodyAsText(),
                     )
+                }
+            }
+        } finally {
+            server.close()
+        }
+    }
+
+
+    @Test
+    fun normalizedPathsEnforceBodyCapsSseRateLimitAndPublicHealth() {
+        val server = MockJwksServer(TestJwt.jwksJson(TestKeys.key1, TEST_KID_1))
+        try {
+            val config = testConfig(server.url).copy(maxBodyBytes = 64L * 1024L)
+            val auth = buildAuth(server, config)
+            runBlocking {
+                testApplication {
+                    application {
+                        module(config, auth = auth)
+                        installTestRoutes()
+                    }
+
+                    val telemetryBody = ByteArray(ServerConfig.TELEMETRY_MAX_BODY_BYTES.toInt() + 1) { ' '.code.toByte() }
+                    for (path in listOf("/telemetry/errors", "//telemetry/errors", "/%74elemetry/errors")) {
+                        val response = client.post("http://localhost$path") {
+                            header(HttpHeaders.Authorization, "Bearer ${token(sub = "telemetry-cap")}")
+                            contentType(ContentType.Application.Json)
+                            setBody(telemetryBody)
+                        }
+                        assertEquals(HttpStatusCode.PayloadTooLarge, response.status, "expected telemetry cap on $path")
+                    }
+
+                    val importBody = ByteArray(65 * 1024) { 'x'.code.toByte() }
+                    for (path in listOf("/import/trello", "//import/trello", "/%69mport/trello")) {
+                        val response = client.post("http://localhost$path") {
+                            header(HttpHeaders.Authorization, "Bearer ${token(sub = "import-cap")}")
+                            contentType(ContentType.Application.Json)
+                            setBody(importBody)
+                        }
+                        assertEquals(HttpStatusCode.NotFound, response.status, "expected import cap pass-through on $path")
+                    }
+
+                    val viewer = token(sub = "sse-noncanonical")
+                    repeat(5) { index ->
+                        val path = if (index % 2 == 0) "//events" else "/%65vents"
+                        val response = client.get("http://localhost$path") {
+                            header(HttpHeaders.Authorization, "Bearer $viewer")
+                        }
+                        assertEquals(HttpStatusCode.OK, response.status, "sse $index on $path")
+                    }
+                    val limited = client.get("http://localhost//events") {
+                        header(HttpHeaders.Authorization, "Bearer $viewer")
+                    }
+                    assertEquals(HttpStatusCode.TooManyRequests, limited.status)
+                    assertEquals("10", limited.headers[HttpHeaders.RetryAfter])
+
+                    val health = client.get("http://localhost//health")
+                    assertEquals(HttpStatusCode.OK, health.status)
                 }
             }
         } finally {

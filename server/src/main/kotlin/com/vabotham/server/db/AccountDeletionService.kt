@@ -70,8 +70,9 @@ data class AccountDeletionSweepSummary(
  * 4. Background & `--purge-deleted` outbox sweep runs each DB step in a short transaction with a
  *    transaction-scoped `pg_try_advisory_xact_lock` (so the pool is never held across batches),
  *    keeps all network I/O (`UserStreamCloser` + `checkUserStatus`) outside DB connections/locks,
- *    preserves tombstones for `MAX_TOKEN_TTL_SECS + CLOCK_LEEWAY_SECS` (`86_410s`) to outlive any
- *    accepted Clerk session or Desktop OAuth token, and exposes lock contention cleanly.
+ *    preserves tombstones for `MAX_TOKEN_TTL_SECS + 2 * CLOCK_LEEWAY_SECS` (`86_420s`) to outlive
+ *    any accepted Clerk session or Desktop OAuth token (including expiry leeway), and exposes
+ *    lock contention cleanly.
  */
 class AccountDeletionService(
     private val dataSource: DataSource,
@@ -473,6 +474,8 @@ class AccountDeletionService(
                                         }
                                         false -> Unit
                                         true -> {
+                                            recordLocalRevocation(uid, dbMarked = true)
+                                            reconciledCloseUsers.add(uid)
                                             val wiped = outboxTx { conn ->
                                                 val alreadyDeleted = conn.query(
                                                     "SELECT db_deleted FROM pending_account_deletions WHERE user_id = \$1",
@@ -489,9 +492,7 @@ class AccountDeletionService(
                                                 }
                                                 false -> Unit
                                                 true -> {
-                                                    recordLocalRevocation(uid, dbMarked = true)
                                                     staleReconciledDeleted++
-                                                    reconciledCloseUsers.add(uid)
                                                     log.info("account_delete_stale_reconciled_deleted ref={}", ref)
                                                 }
                                             }
@@ -826,7 +827,7 @@ class AccountDeletionService(
         const val OUTBOX_ADVISORY_LOCK_ID = 0x5641424F44454C53L
         const val DEFAULT_STALE_INTENT_GRACE_SECONDS = 120L
         const val DEFAULT_TOMBSTONE_RETENTION_SECONDS =
-            JwtVerifier.MAX_TOKEN_TTL_SECS + JwtVerifier.CLOCK_LEEWAY_SECS
+            JwtVerifier.MAX_TOKEN_TTL_SECS + 2 * JwtVerifier.CLOCK_LEEWAY_SECS
         const val DEFAULT_BATCH_SIZE = 50
         const val DEFAULT_STALE_CHECK_BATCH_SIZE = 10
         const val SWEEP_INTERVAL_MILLIS = 60_000L

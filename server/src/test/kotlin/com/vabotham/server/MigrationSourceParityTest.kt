@@ -32,6 +32,7 @@ class MigrationSourceParityTest {
                 "V20__focus_sessions_preserve_on_purge.sql",
                 "V21__purge_sync_watermark_and_indexes.sql",
                 "V22__pending_account_deletions.sql",
+                "V23__backfill_done_lane_completed_at.sql",
             ),
             files.map { it.first },
         )
@@ -61,6 +62,7 @@ class MigrationSourceParityTest {
             )
         }
         assertTrue(statements.any { it.startsWith("ALTER TABLE reminders") })
+        assertTrue(statements.any { it.startsWith("UPDATE cards c") && it.contains("completed_at") })
         assertTrue(joined.contains("is_done"))
         assertTrue(joined.contains("sync_rev"))
         assertTrue(joined.contains("prefix_mode"))
@@ -93,6 +95,6 @@ class MigrationSourceParityTest {
     }
 
     private companion object {
-        const val STATEMENT_COUNT = 101
+        const val STATEMENT_COUNT = 102
     }
 }

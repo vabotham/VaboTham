@@ -4,6 +4,7 @@ import com.vabotham.core.Limits
 import com.vabotham.core.VaboThamJson
 import com.vabotham.core.UtcTime
 import com.vabotham.core.UuidV7
+import com.vabotham.core.Validation
 import com.vabotham.server.auth.ClerkAuth
 import com.vabotham.server.auth.JwksFetcher
 import com.vabotham.server.auth.TEST_AUDIENCE
@@ -53,6 +54,7 @@ import java.io.BufferedReader
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.net.ServerSocket
+import java.net.Socket
 import java.net.URI
 import java.net.http.HttpClient as JavaHttpClient
 import java.net.http.HttpRequest as JavaHttpRequest
@@ -1169,6 +1171,23 @@ class RestApiIntegrationTest {
             assertEquals(HttpStatusCode.OK, yearlyLeap.status, yearlyLeap.body)
             assertEquals("2032-02-29T09:00:00Z", yearlyLeap.obj.str("trigger_at"))
             assertEquals(HttpStatusCode.NoContent, client.req(HttpMethod.Delete, "/reminders/$yearlyId", tok).status)
+
+            // Legacy/direct SQL rows with subsecond trigger precision still advance on dismiss.
+            val fractionalId = client.req(
+                HttpMethod.Post, "/cards/$cardId/reminders", tok,
+                jsonBody("trigger_at" to "2090-01-01T09:00:00Z", "repeat_rule" to "daily", "tz_offset_minutes" to 0),
+            ).obj.str("id")
+            dataSource.connection.use { c ->
+                c.prepareStatement("UPDATE reminders SET trigger_at = '2090-01-01T09:00:00.123456Z'::timestamptz WHERE id = ?::uuid").use { st ->
+                    st.setString(1, fractionalId)
+                    assertEquals(1, st.executeUpdate())
+                }
+            }
+            val fractionalAdvanced = client.req(HttpMethod.Post, "/reminders/$fractionalId/dismiss", tok)
+            assertEquals(HttpStatusCode.OK, fractionalAdvanced.status, fractionalAdvanced.body)
+            assertTrue(fractionalAdvanced.obj["dismissed_at"] is JsonNull)
+            assertEquals("2090-01-02T09:00:00Z", fractionalAdvanced.obj.str("trigger_at"))
+            assertEquals(HttpStatusCode.NoContent, client.req(HttpMethod.Delete, "/reminders/$fractionalId", tok).status)
 
             val removedWeekdays = client.req(
                 HttpMethod.Post, "/cards/$cardId/reminders", tok,
@@ -5134,4 +5153,454 @@ class RestApiIntegrationTest {
             assertEquals(laneId, boardCard.obj("card").str("lane_id"))
         }
     }
+    @Test
+    fun laneDeleteRejectsSameTargetLaneRegardlessOfUuidCase() {
+        val user = uniqueUser("lane_case")
+        val tok = token(user)
+        withApp {
+            val board = createBoard(client, tok, jsonBody("name" to "Lane Case", "template" to "blank"))
+            val boardId = board.obj.obj("board").str("id")
+            val laneId = client.req(HttpMethod.Post, "/boards/$boardId/lanes", tok, jsonBody("name" to "Source")).obj.str("id")
+            val targetLaneId = client.req(HttpMethod.Post, "/boards/$boardId/lanes", tok, jsonBody("name" to "Target")).obj.str("id")
+            val cardId = client.req(HttpMethod.Post, "/lanes/$laneId/cards", tok, jsonBody("title" to "Keep Active"))
+                .obj.obj("card").str("id")
+
+            assertError(
+                client.req(
+                    HttpMethod.Delete,
+                    "/lanes/${laneId.lowercase()}",
+                    tok,
+                    jsonBody("mode" to "move_cards_to", "target_lane_id" to laneId.uppercase()),
+                ),
+                HttpStatusCode.BadRequest,
+                "bad_request",
+                "target lane must differ from deleted lane",
+            )
+
+            val boardAfter = client.req(HttpMethod.Get, "/boards/$boardId", tok)
+            assertEquals(HttpStatusCode.OK, boardAfter.status, boardAfter.body)
+            assertTrue(boardAfter.obj.arr("lanes").any { it.jsonObject.str("id") == laneId })
+            assertTrue(boardAfter.obj.arr("lanes").any { it.jsonObject.str("id") == targetLaneId })
+            val cardAfter = boardAfter.obj.arr("cards").map { it.jsonObject }
+                .single { it.obj("card").str("id") == cardId }
+            assertEquals(laneId, cardAfter.obj("card").str("lane_id"))
+        }
+    }
+
+    @Test
+    fun reminderListUsesUserQuotaAndExcludesArchivedCards() {
+        val user = uniqueUser("rem_quota_list")
+        val tok = token(user)
+        withApp {
+            val board = createBoard(client, tok, jsonBody("name" to "Reminder List", "template" to "blank"))
+            val boardId = board.obj.obj("board").str("id")
+            val laneId = client.req(HttpMethod.Post, "/boards/$boardId/lanes", tok, jsonBody("name" to "Lane")).obj.str("id")
+            val activeCardId = client.req(HttpMethod.Post, "/lanes/$laneId/cards", tok, jsonBody("title" to "Active"))
+                .obj.obj("card").str("id")
+            val archivedCardId = client.req(HttpMethod.Post, "/lanes/$laneId/cards", tok, jsonBody("title" to "Archived"))
+                .obj.obj("card").str("id")
+
+            dataSource.connection.use { conn ->
+                conn.prepareStatement(
+                    "INSERT INTO reminders (id, user_id, card_id, kind, trigger_at) " +
+                        "SELECT gen_random_uuid(), ?, ?::uuid, 'custom', '2030-01-02T09:00:00Z'::timestamptz " +
+                        "FROM generate_series(1, 205) i",
+                ).use { ps ->
+                    ps.setString(1, user)
+                    ps.setString(2, activeCardId)
+                    ps.executeUpdate()
+                }
+            }
+            val archivedReminderId = client.req(
+                HttpMethod.Post,
+                "/cards/$archivedCardId/reminders",
+                tok,
+                jsonBody("trigger_at" to "2030-01-01T09:00:00Z"),
+            ).obj.str("id")
+            assertEquals(
+                HttpStatusCode.OK,
+                client.req(HttpMethod.Patch, "/cards/$archivedCardId", tok, jsonBody("is_archived" to true)).status,
+            )
+
+            val active = client.req(HttpMethod.Get, "/reminders", tok)
+            assertEquals(HttpStatusCode.OK, active.status, active.body)
+            assertEquals(205, active.arr.size, "all active reminders up to user quota must be returned")
+            assertFalse(active.arr.any { it.jsonObject.str("id") == archivedReminderId })
+            val cardReminders = client.req(HttpMethod.Get, "/cards/$archivedCardId/reminders", tok)
+            assertEquals(1, cardReminders.arr.size)
+        }
+    }
+
+    @Test
+    fun templateCardsRejectRemindersAndKeepInvariants() {
+        val user = uniqueUser("tpl_inv")
+        val tok = token(user)
+        withApp {
+            val board = createBoard(client, tok, jsonBody("name" to "Template Invariants", "template" to "blank"))
+            val boardId = board.obj.obj("board").str("id")
+            val laneId = client.req(HttpMethod.Post, "/boards/$boardId/lanes", tok, jsonBody("name" to "Lane")).obj.str("id")
+            val cardId = client.req(HttpMethod.Post, "/lanes/$laneId/cards", tok, jsonBody("title" to "Reusable"))
+                .obj.obj("card").str("id")
+            assertEquals(
+                HttpStatusCode.OK,
+                client.req(HttpMethod.Patch, "/cards/$cardId", tok, jsonBody("due_at" to "2030-01-01T09:00:00Z")).status,
+            )
+            assertEquals(
+                HttpStatusCode.Created,
+                client.req(
+                    HttpMethod.Post,
+                    "/cards/$cardId/reminders",
+                    tok,
+                    jsonBody("trigger_at" to "2030-01-01T08:30:00Z"),
+                ).status,
+            )
+
+            val asTemplate = client.req(HttpMethod.Patch, "/cards/$cardId", tok, jsonBody("is_template" to true))
+            assertEquals(HttpStatusCode.OK, asTemplate.status, asTemplate.body)
+            assertTrue(asTemplate.obj.obj("card").bool("is_template"))
+            assertTrue(asTemplate.obj.obj("card")["due_at"] is JsonNull)
+            assertEquals(0, client.req(HttpMethod.Get, "/reminders", tok).arr.size)
+            dataSource.connection.use { conn ->
+                conn.prepareStatement("SELECT dismissed_at IS NOT NULL FROM reminders WHERE card_id = ?::uuid").use { ps ->
+                    ps.setString(1, cardId)
+                    ps.executeQuery().use { rs ->
+                        assertTrue(rs.next())
+                        assertTrue(rs.getBoolean(1), "template conversion must dismiss active reminders")
+                    }
+                }
+            }
+
+            val dueReset = client.req(
+                HttpMethod.Patch,
+                "/cards/$cardId",
+                tok,
+                jsonBody("due_at" to "2030-02-01T09:00:00Z"),
+            )
+            assertEquals(HttpStatusCode.OK, dueReset.status, dueReset.body)
+            assertTrue(dueReset.obj.obj("card")["due_at"] is JsonNull)
+
+            assertError(
+                client.req(
+                    HttpMethod.Post,
+                    "/cards/$cardId/reminders",
+                    tok,
+                    jsonBody("trigger_at" to "2030-02-01T08:30:00Z"),
+                ),
+                HttpStatusCode.BadRequest,
+                "validation_error",
+                "reminders cannot be created for template cards",
+            )
+
+            val doneLaneId = client.req(
+                HttpMethod.Post,
+                "/boards/$boardId/lanes",
+                tok,
+                jsonBody("name" to "Done", "is_done" to true),
+            ).obj.str("id")
+            assertEquals(
+                HttpStatusCode.OK,
+                client.req(HttpMethod.Post, "/cards/$cardId/move", tok, jsonBody("target_lane_id" to doneLaneId)).status,
+            )
+            dataSource.connection.use { conn ->
+                conn.prepareStatement("SELECT completed_at IS NULL FROM cards WHERE id = ?::uuid").use { ps ->
+                    ps.setString(1, cardId)
+                    ps.executeQuery().use { rs ->
+                        assertTrue(rs.next())
+                        assertTrue(rs.getBoolean(1), "moving a template into Done must not stamp completed_at")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun completedAtMaintainedForSampleTrelloAndPatchPaths() {
+        val user = uniqueUser("completed_paths")
+        val tok = token(user)
+        withApp {
+            val sampleBoard = createBoard(
+                client,
+                tok,
+                jsonBody(
+                    "name" to "Sample Done",
+                    "template" to "classic_kanban",
+                    "include_sample_cards" to true,
+                ),
+            )
+            val sampleBoardId = sampleBoard.obj.obj("board").str("id")
+            val sampleStats = client.req(HttpMethod.Get, "/focus-stats?board_id=$sampleBoardId&tz_offset_minutes=0", tok)
+            assertEquals(HttpStatusCode.OK, sampleStats.status, sampleStats.body)
+            assertEquals(1, sampleStats.obj.obj("summary").int("completed_cards_count"))
+
+            val imported = client.req(
+                HttpMethod.Post,
+                "/import/trello",
+                tok,
+                """{"trello_board":{"name":"Imported Done","lists":[{"id":"l1","name":"Done"}],"cards":[{"id":"c1","name":"Done task","idList":"l1"}]}}""",
+            )
+            assertEquals(HttpStatusCode.Created, imported.status, imported.body)
+            val importedBoardId = imported.obj.obj("board").str("id")
+            val importedStats = client.req(HttpMethod.Get, "/focus-stats?board_id=$importedBoardId&tz_offset_minutes=0", tok)
+            assertEquals(HttpStatusCode.OK, importedStats.status, importedStats.body)
+            assertEquals(1, importedStats.obj.obj("summary").int("completed_cards_count"))
+
+            val board = createBoard(client, tok, jsonBody("name" to "Repair Done", "template" to "blank"))
+            val boardId = board.obj.obj("board").str("id")
+            val doneLaneId = client.req(
+                HttpMethod.Post,
+                "/boards/$boardId/lanes",
+                tok,
+                jsonBody("name" to "Done", "is_done" to true),
+            ).obj.str("id")
+            val cardId = client.req(HttpMethod.Post, "/lanes/$doneLaneId/cards", tok, jsonBody("title" to "Repair"))
+                .obj.obj("card").str("id")
+            dataSource.connection.use { conn ->
+                conn.prepareStatement("UPDATE cards SET completed_at = NULL WHERE id = ?::uuid").use { ps ->
+                    ps.setString(1, cardId)
+                    assertEquals(1, ps.executeUpdate())
+                }
+            }
+            assertEquals(
+                HttpStatusCode.OK,
+                client.req(HttpMethod.Patch, "/cards/$cardId", tok, jsonBody("title" to "Repair Done")).status,
+            )
+            val repairedStats = client.req(HttpMethod.Get, "/focus-stats?board_id=$boardId&tz_offset_minutes=0", tok)
+            assertEquals(HttpStatusCode.OK, repairedStats.status, repairedStats.body)
+            assertEquals(1, repairedStats.obj.obj("summary").int("completed_cards_count"))
+
+            // Template -> active transition in a Done lane restores completed_at.
+            assertEquals(
+                HttpStatusCode.OK,
+                client.req(HttpMethod.Patch, "/cards/$cardId", tok, jsonBody("is_template" to true)).status,
+            )
+            dataSource.connection.use { conn ->
+                conn.prepareStatement("SELECT completed_at IS NULL FROM cards WHERE id = ?::uuid").use { ps ->
+                    ps.setString(1, cardId)
+                    ps.executeQuery().use { rs ->
+                        assertTrue(rs.next())
+                        assertTrue(rs.getBoolean(1))
+                    }
+                }
+            }
+            assertEquals(
+                HttpStatusCode.OK,
+                client.req(HttpMethod.Patch, "/cards/$cardId", tok, jsonBody("is_template" to false)).status,
+            )
+            val reactivatedStats = client.req(HttpMethod.Get, "/focus-stats?board_id=$boardId&tz_offset_minutes=0", tok)
+            assertEquals(HttpStatusCode.OK, reactivatedStats.status, reactivatedStats.body)
+            assertEquals(1, reactivatedStats.obj.obj("summary").int("completed_cards_count"))
+
+            // Unarchiving a Done-lane card with missing completed_at repairs it too.
+            assertEquals(
+                HttpStatusCode.OK,
+                client.req(HttpMethod.Patch, "/cards/$cardId", tok, jsonBody("is_archived" to true)).status,
+            )
+            dataSource.connection.use { conn ->
+                conn.prepareStatement("UPDATE cards SET completed_at = NULL WHERE id = ?::uuid").use { ps ->
+                    ps.setString(1, cardId)
+                    assertEquals(1, ps.executeUpdate())
+                }
+            }
+            assertEquals(
+                HttpStatusCode.OK,
+                client.req(HttpMethod.Patch, "/cards/$cardId", tok, jsonBody("is_archived" to false)).status,
+            )
+            val unarchivedStats = client.req(HttpMethod.Get, "/focus-stats?board_id=$boardId&tz_offset_minutes=0", tok)
+            assertEquals(HttpStatusCode.OK, unarchivedStats.status, unarchivedStats.body)
+            assertEquals(1, unarchivedStats.obj.obj("summary").int("completed_cards_count"))
+
+            // Card restore re-derives completed_at from the active Done lane.
+            assertEquals(
+                HttpStatusCode.OK,
+                client.req(HttpMethod.Patch, "/cards/$cardId", tok, jsonBody("is_archived" to false)).status,
+            )
+            dataSource.connection.use { conn ->
+                conn.prepareStatement("UPDATE cards SET completed_at = NULL WHERE id = ?::uuid").use { ps ->
+                    ps.setString(1, cardId)
+                    assertEquals(1, ps.executeUpdate())
+                }
+            }
+            assertEquals(HttpStatusCode.NoContent, client.req(HttpMethod.Delete, "/cards/$cardId", tok).status)
+            assertEquals(HttpStatusCode.OK, client.req(HttpMethod.Post, "/cards/$cardId/restore", tok).status)
+            val restoredCardStats = client.req(HttpMethod.Get, "/focus-stats?board_id=$boardId&tz_offset_minutes=0", tok)
+            assertEquals(HttpStatusCode.OK, restoredCardStats.status, restoredCardStats.body)
+            assertEquals(1, restoredCardStats.obj.obj("summary").int("completed_cards_count"))
+
+            // Board restore re-derives completed_at for restored Done-lane cards.
+            val restoreBoard = createBoard(client, tok, jsonBody("name" to "Restore Done Board", "template" to "blank"))
+            val restoreBoardId = restoreBoard.obj.obj("board").str("id")
+            val restoreDoneLaneId = client.req(
+                HttpMethod.Post,
+                "/boards/$restoreBoardId/lanes",
+                tok,
+                jsonBody("name" to "Done", "is_done" to true),
+            ).obj.str("id")
+            val restoreCardId = client.req(HttpMethod.Post, "/lanes/$restoreDoneLaneId/cards", tok, jsonBody("title" to "Restore Me"))
+                .obj.obj("card").str("id")
+            dataSource.connection.use { conn ->
+                conn.prepareStatement("UPDATE cards SET completed_at = NULL WHERE id = ?::uuid").use { ps ->
+                    ps.setString(1, restoreCardId)
+                    assertEquals(1, ps.executeUpdate())
+                }
+            }
+            assertEquals(HttpStatusCode.NoContent, client.req(HttpMethod.Delete, "/boards/$restoreBoardId", tok).status)
+            assertEquals(HttpStatusCode.OK, client.req(HttpMethod.Post, "/boards/$restoreBoardId/restore", tok).status)
+            val restoredBoardStats = client.req(HttpMethod.Get, "/focus-stats?board_id=$restoreBoardId&tz_offset_minutes=0", tok)
+            assertEquals(HttpStatusCode.OK, restoredBoardStats.status, restoredBoardStats.body)
+            assertEquals(1, restoredBoardStats.obj.obj("summary").int("completed_cards_count"))
+        }
+    }
+
+    @Test
+    fun duplicateCardTitleRespectsUtf8ByteLimit() {
+        val user = uniqueUser("dup_bytes")
+        val tok = token(user)
+        withApp {
+            val board = createBoard(client, tok, jsonBody("name" to "Dup Bytes", "template" to "blank"))
+            val boardId = board.obj.obj("board").str("id")
+            val laneId = client.req(HttpMethod.Post, "/boards/$boardId/lanes", tok, jsonBody("name" to "Lane")).obj.str("id")
+            val sourceTitle = "é".repeat(100)
+            assertEquals(Validation.MAX_CARD_TITLE_LEN, Validation.utf8ByteLength(sourceTitle))
+            val sourceId = client.req(HttpMethod.Post, "/lanes/$laneId/cards", tok, jsonBody("title" to sourceTitle))
+                .obj.obj("card").str("id")
+            val duplicate = client.req(HttpMethod.Post, "/cards/$sourceId/duplicate", tok, jsonBody())
+            assertEquals(HttpStatusCode.Created, duplicate.status, duplicate.body)
+            val duplicateTitle = duplicate.obj.obj("card").str("title")
+            val expectedBase = Validation.utf8Truncate(sourceTitle, Validation.MAX_CARD_TITLE_LEN - " (copy)".toByteArray().size)
+            assertEquals(expectedBase + " (copy)", duplicateTitle)
+            assertTrue(Validation.utf8ByteLength(duplicateTitle) <= Validation.MAX_CARD_TITLE_LEN)
+        }
+    }
+
+    @Test
+    fun boardCreateReplayReturnsFullSampleCards() {
+        val user = uniqueUser("board_replay")
+        val tok = token(user)
+        withApp {
+            val boardId = UuidV7.generate()
+            val body = jsonBody(
+                "id" to boardId,
+                "name" to "Replay Samples",
+                "template" to "classic_kanban",
+                "include_sample_cards" to true,
+            )
+            val created = client.req(HttpMethod.Post, "/boards", tok, body)
+            assertEquals(HttpStatusCode.Created, created.status, created.body)
+            val createdCards = created.obj.arr("cards").map { it.jsonObject }.map { it.obj("card").str("id") }.toSet()
+            assertEquals(4, createdCards.size)
+
+            val replay = client.req(HttpMethod.Post, "/boards", tok, body)
+            assertEquals(HttpStatusCode.OK, replay.status, replay.body)
+            val replayCards = replay.obj.arr("cards").map { it.jsonObject }.map { it.obj("card").str("id") }.toSet()
+            assertEquals(createdCards, replayCards)
+            assertEquals(boardId, replay.obj.obj("board").str("id"))
+        }
+    }
+
+    @Test
+    fun exportCancellationDuringPreflightReleasesRateLimitReservation() {
+        val user = uniqueUser("export_cancel_tx")
+        val tok = token(user)
+        val suffix = System.nanoTime().toString().takeLast(12)
+        val fn = "test_export_slow_insert_$suffix"
+        val trg = "test_export_slow_insert_trg_$suffix"
+        dataSource.connection.use { c ->
+            c.createStatement().use { st ->
+                st.execute(
+                    "CREATE OR REPLACE FUNCTION $fn() RETURNS trigger AS \$\$ " +
+                        "BEGIN IF NEW.user_id = '$user' THEN PERFORM pg_sleep(0.4); END IF; RETURN NEW; END; " +
+                        "\$\$ LANGUAGE plpgsql",
+                )
+                st.execute("CREATE TRIGGER $trg BEFORE INSERT ON export_requests FOR EACH ROW EXECUTE FUNCTION $fn()")
+            }
+        }
+        try {
+            withNettyServer { base ->
+                val port = URI.create(base).port
+                val lockConn = dataSource.connection
+                lockConn.autoCommit = true
+                try {
+                    lockConn.prepareStatement(
+                        "SELECT pg_advisory_lock(hashtext('export_requests'), hashtext(?))",
+                    ).use { ps ->
+                        ps.setString(1, user)
+                        ps.executeQuery().use { rs -> assertTrue(rs.next()) }
+                    }
+                    val socket = Socket("127.0.0.1", port)
+                    try {
+                        val request = "GET /me/export HTTP/1.1\r\n" +
+                            "Host: 127.0.0.1:$port\r\n" +
+                            "Authorization: Bearer $tok\r\n" +
+                            "Connection: close\r\n\r\n"
+                        socket.getOutputStream().apply {
+                            write(request.toByteArray(Charsets.UTF_8))
+                            flush()
+                        }
+                        waitForDbLockWaiters(1)
+                        socket.close()
+                        Thread.sleep(250)
+                        lockConn.prepareStatement(
+                            "SELECT pg_advisory_unlock(hashtext('export_requests'), hashtext(?))",
+                        ).use { ps ->
+                            ps.setString(1, user)
+                            ps.executeQuery().use { rs -> assertTrue(rs.next()) }
+                        }
+                    } finally {
+                        try {
+                            socket.close()
+                        } catch (_: Exception) {
+                        }
+                    }
+                    // Wait past the test insert trigger delay so the preflight transaction has committed
+                    // before polling; a leaked reservation cannot be hidden by an early zero count.
+                    Thread.sleep(700)
+                } finally {
+                    lockConn.close()
+                }
+                val deadline = System.currentTimeMillis() + 3_000L
+                var remaining = -1L
+                while (System.currentTimeMillis() < deadline) {
+                    remaining = dataSource.connection.use { conn ->
+                        conn.prepareStatement("SELECT COUNT(*) FROM export_requests WHERE user_id = ?").use { ps ->
+                            ps.setString(1, user)
+                            ps.executeQuery().use { rs ->
+                                rs.next()
+                                rs.getLong(1)
+                            }
+                        }
+                    }
+                    if (remaining == 0L) break
+                    Thread.sleep(50)
+                }
+                assertEquals(0L, remaining, "cancelled preflight export must release its quota reservation")
+            }
+        } finally {
+            dataSource.connection.use { c ->
+                c.createStatement().use { st ->
+                    st.execute("DROP TRIGGER IF EXISTS $trg ON export_requests")
+                    st.execute("DROP FUNCTION IF EXISTS $fn()")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun exportPreflightFailureReleasesRateLimitReservation() {
+        val user = uniqueUser("export_fail")
+        val tok = token(user)
+        withApp(exportAfterPreflight = { error("preflight_probe_failure") }) {
+            val failed = client.req(HttpMethod.Get, "/me/export", tok)
+            assertEquals(HttpStatusCode.InternalServerError, failed.status, failed.body)
+            dataSource.connection.use { c ->
+                c.prepareStatement("SELECT COUNT(*) FROM export_requests WHERE user_id = ?").use { st ->
+                    st.setString(1, user)
+                    st.executeQuery().use { rs ->
+                        rs.next()
+                        assertEquals(0L, rs.getLong(1))
+                    }
+                }
+            }
+        }
+    }
+
 }

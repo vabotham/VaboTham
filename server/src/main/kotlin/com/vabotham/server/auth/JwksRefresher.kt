@@ -1,7 +1,13 @@
 package com.vabotham.server.auth
 
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.slf4j.LoggerFactory
 import java.io.ByteArrayOutputStream
@@ -150,6 +156,7 @@ class JwksRefresher(
 ) {
     private val log = LoggerFactory.getLogger(JwksRefresher::class.java)
     private val lock = ReentrantLock()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var refreshing = false
     private var shuttingDown = false
     private var nextRetryEpoch = 0L
@@ -178,33 +185,45 @@ class JwksRefresher(
         }
 
         if (startFetch) {
-            var ok = false
-            var cancellation: CancellationException? = null
-            try {
-                val body = fetcher.fetch(jwksUrl)
-                val keys = JwksParser.parse(body)
-                val shuttingDownNow = lock.withLock { shuttingDown }
-                if (!shuttingDownNow) {
-                    verifier.updateJwks(JwksSnapshot(keysByKid = keys, fetchedEpochSecs = clock()))
-                    log.info("JWKS loaded ({} key(s))", keys.size)
-                    ok = true
-                }
-            } catch (e: CancellationException) {
-                cancellation = e
-            } catch (e: JwksParseException) {
-                log.error("JWKS parse failed: {}", e.message)
-                onFailure("JWKS parse failed: ${e.message.orEmpty()}")
-            } catch (e: JwksFetchException) {
-                log.error("JWKS fetch failed: {}", e.message)
-                onFailure("JWKS fetch failed: ${e.message.orEmpty()}")
-            } catch (_: Exception) {
-                log.error("JWKS fetch failed")
-                onFailure("JWKS fetch failed")
-            }
-            finishRefresh(ok)
-            if (cancellation != null) throw cancellation
+            // Keep the shared fetch independent of the request coroutine that triggered it:
+            // client disconnects must not cancel JWKS loading for every concurrent caller.
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { runRefresh() }
         }
-        return waiter.await()
+        return try {
+            waiter.await()
+        } catch (e: CancellationException) {
+            lock.withLock { waiters.remove(waiter) }
+            throw e
+        }
+    }
+
+    private suspend fun runRefresh() {
+        var ok = false
+        try {
+            val body = fetcher.fetch(jwksUrl)
+            val keys = JwksParser.parse(body)
+            val shuttingDownNow = lock.withLock { shuttingDown }
+            if (!shuttingDownNow) {
+                verifier.updateJwks(JwksSnapshot(keysByKid = keys, fetchedEpochSecs = clock()))
+                log.info("JWKS loaded ({} key(s))", keys.size)
+                ok = true
+            }
+        } catch (e: CancellationException) {
+            if (!lock.withLock { shuttingDown }) {
+                log.warn("JWKS refresh cancelled")
+                onFailure("JWKS refresh cancelled")
+            }
+        } catch (e: JwksParseException) {
+            log.error("JWKS parse failed: {}", e.message)
+            onFailure("JWKS parse failed: ${e.message.orEmpty()}")
+        } catch (e: JwksFetchException) {
+            log.error("JWKS fetch failed: {}", e.message)
+            onFailure("JWKS fetch failed: ${e.message.orEmpty()}")
+        } catch (_: Exception) {
+            log.error("JWKS fetch failed")
+            onFailure("JWKS fetch failed")
+        }
+        finishRefresh(ok)
     }
 
     fun beginShutdown() {
@@ -215,13 +234,14 @@ class JwksRefresher(
             copy
         }
         for (waiter in pending) waiter.complete(false)
+        scope.cancel()
     }
 
     private fun finishRefresh(ok: Boolean) {
         val pending: List<CompletableDeferred<Boolean>>
         lock.withLock {
             refreshing = false
-            nextRetryEpoch = if (ok) 0L else clock() + FAIL_BACKOFF_SECS
+            nextRetryEpoch = if (ok || shuttingDown) 0L else clock() + FAIL_BACKOFF_SECS
             pending = waiters.toList()
             waiters.clear()
         }

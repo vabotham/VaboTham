@@ -5,6 +5,7 @@ import com.vabotham.core.BoardTemplate
 import com.vabotham.core.Limits
 import com.vabotham.core.UtcTime
 import com.vabotham.core.UuidV7
+import com.vabotham.core.VaboThamJson
 import com.vabotham.core.Validation
 import com.vabotham.server.auth.userId
 import com.vabotham.server.events.EventPublisher
@@ -26,8 +27,12 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import java.sql.Connection
+
+internal fun loadBoardDetailObject(conn: Connection, boardId: String, uid: String): JsonObject? =
+    loadBoardDetailPayload(conn, boardId, uid)?.let { VaboThamJson.parseToJsonElement(it).jsonObject }
 
 internal fun loadBoardDetailPayload(conn: Connection, boardId: String, uid: String): String? {
     val rows = conn.query(
@@ -243,13 +248,9 @@ fun Route.boardRoutes(db: Db, events: EventPublisher) {
                     boardId,
                 ).firstOrNull()
                 if (existing != null) {
-                    val replay = ensureIdempotentReplay(existing, uid)
-                    val lanes = conn.query(
-                        "SELECT $LANE_COLS FROM lanes WHERE board_id = ${'$'}1::uuid AND user_id = ${'$'}2 " +
-                            "AND deleted_at IS NULL ORDER BY position ASC",
-                        boardId, uid,
-                    )
-                    return@txForUser HttpStatusCode.OK to boardResponse(replay, lanes, emptyList(), emptyList())
+                    ensureIdempotentReplay(existing, uid)
+                    val detail = loadBoardDetailObject(conn, boardId, uid) ?: throw ApiException.notFound()
+                    return@txForUser HttpStatusCode.OK to detail
                 }
                 throw ApiException.quotaExceeded("maximum of 25 active boards reached")
             }
@@ -261,16 +262,12 @@ fun Route.boardRoutes(db: Db, events: EventPublisher) {
                 boardId, uid, name, description, tpl.dbStr, accent ?: "", prefix.mode, prefix.iconKind, prefix.iconValue, backgroundPreset, now,
             )
             if (inserted.isEmpty()) {
-                val existing = ensureIdempotentReplay(
+                ensureIdempotentReplay(
                     conn.query("SELECT $BOARD_COLS FROM boards WHERE id = ${'$'}1::uuid", boardId).firstOrNull(),
                     uid,
                 )
-                val lanes = conn.query(
-                    "SELECT $LANE_COLS FROM lanes WHERE board_id = ${'$'}1::uuid AND user_id = ${'$'}2 " +
-                        "AND deleted_at IS NULL ORDER BY position ASC",
-                    boardId, uid,
-                )
-                return@txForUser HttpStatusCode.OK to boardResponse(existing, lanes, emptyList(), emptyList())
+                val detail = loadBoardDetailObject(conn, boardId, uid) ?: throw ApiException.notFound()
+                return@txForUser HttpStatusCode.OK to detail
             }
 
             val laneSpecs = StarterTemplateCatalog.laneSpecs(tpl, acceptLanguage)
@@ -299,11 +296,12 @@ fun Route.boardRoutes(db: Db, events: EventPublisher) {
                 for (i in samples.indices) {
                     val sample = samples[i]
                     val cid = UuidV7.generate()
+                    val completedAt = if (laneSpecs[sample.laneIdx].isDone) now else null
                     val card = conn.query(
                         "INSERT INTO cards (id, user_id, board_id, lane_id, title, description_md, position, " +
-                            "is_archived, created_at, updated_at) VALUES (${'$'}1::uuid, ${'$'}2, ${'$'}3::uuid, ${'$'}4::uuid, ${'$'}5, ${'$'}6, ${'$'}7, " +
-                            "FALSE, ${'$'}8::timestamptz, ${'$'}8::timestamptz) RETURNING $CARD_COLS",
-                        cid, uid, boardId, createdLaneIds[sample.laneIdx], sample.title, sample.desc, cardRanks[i], now,
+                            "is_archived, completed_at, created_at, updated_at) VALUES (${'$'}1::uuid, ${'$'}2, ${'$'}3::uuid, ${'$'}4::uuid, ${'$'}5, ${'$'}6, ${'$'}7, " +
+                            "FALSE, ${'$'}9::timestamptz, ${'$'}8::timestamptz, ${'$'}8::timestamptz) RETURNING $CARD_COLS",
+                        cid, uid, boardId, createdLaneIds[sample.laneIdx], sample.title, sample.desc, cardRanks[i], now, completedAt,
                     ).first()
                     cards.add(cardView(card))
                 }
@@ -632,8 +630,11 @@ fun Route.boardRoutes(db: Db, events: EventPublisher) {
                 now, boardId, uid, boardDelAt,
             )
             conn.execute(
-                "UPDATE cards SET deleted_at = NULL, updated_at = ${'$'}1::timestamptz " +
-                    "WHERE board_id = ${'$'}2::uuid AND user_id = ${'$'}3 AND deleted_at = ${'$'}4::timestamptz",
+                "UPDATE cards c SET deleted_at = NULL, updated_at = ${'$'}1::timestamptz, " +
+                    "completed_at = CASE WHEN COALESCE(c.is_template, FALSE) THEN NULL " +
+                    "WHEN COALESCE(l.is_done, FALSE) THEN COALESCE(c.completed_at, ${'$'}1::timestamptz) ELSE NULL END " +
+                    "FROM lanes l WHERE l.id = c.lane_id AND l.user_id = c.user_id " +
+                    "AND c.board_id = ${'$'}2::uuid AND c.user_id = ${'$'}3 AND c.deleted_at = ${'$'}4::timestamptz",
                 now, boardId, uid, boardDelAt,
             )
             conn.execute(
