@@ -27,12 +27,31 @@ class WindowsDesktopIntegrationTest {
                     WindowsDesktopIntegration.CommandResult(0, "    (Default)    REG_SZ    $stored\n")
                 }
             } else {
-                if (args.firstOrNull() == "reg.exe" && args.getOrNull(1) == "add" &&
-                    args.contains("shell\\open\\command")
-                ) {
-                    stored = args.getOrNull(args.indexOf("/d") + 1)
+                if (args.firstOrNull() == "reg.exe" && args.getOrNull(1) == "import" && args.size >= 3) {
+                    val content = java.io.File(args[2]).readText(Charsets.UTF_16LE)
+                    val rawLine = content.lineSequence().firstOrNull { it.startsWith("@=\"") }
+                    if (rawLine == null) {
+                        WindowsDesktopIntegration.CommandResult(1, "missing import value")
+                    } else {
+                        val raw = rawLine.removePrefix("@=\"").dropLast(1)
+                        val value = buildString {
+                            var i = 0
+                            while (i < raw.length) {
+                                if (raw[i] == '\\' && i + 1 < raw.length) {
+                                    append(raw[i + 1])
+                                    i += 2
+                                } else {
+                                    append(raw[i])
+                                    i++
+                                }
+                            }
+                        }
+                        stored = value
+                        WindowsDesktopIntegration.CommandResult(0, "")
+                    }
+                } else {
+                    WindowsDesktopIntegration.CommandResult(0, "")
                 }
-                WindowsDesktopIntegration.CommandResult(0, "")
             }
         }
     }
@@ -78,11 +97,11 @@ class WindowsDesktopIntegrationTest {
                     commandRunner = runner,
                 ),
             )
-            val addCommand = commands.last()
             val expected = "\"${packaged.absolutePath}\" \"%1\""
-            assertEquals(expected, addCommand[addCommand.indexOf("/d") + 1])
+            assertEquals(expected, WindowsDesktopIntegration.registryCommand(packaged.absolutePath))
             assertTrue(commands.any { it.contains("URL:vabotham Protocol") })
             assertTrue(commands.any { it.contains("URL Protocol") })
+            assertTrue(commands.any { it.take(2) == listOf("reg.exe", "import") })
 
             val secondCommands = mutableListOf<List<String>>()
             assertEquals(

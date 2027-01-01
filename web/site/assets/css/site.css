@@ -565,7 +565,7 @@ kbd { padding: 3px 7px; border: 1px solid var(--border-strong); border-bottom-wi
 .download-card-featured { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--surface)), var(--surface) 58%); }
 .download-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .platform-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-text); }
-.download-card h3 { margin: 2px 0 0; font-size: 22px; letter-spacing: -0.025em; }
+.download-card h2 { margin: 2px 0 0; font-size: 22px; letter-spacing: -0.025em; }
 .download-card p { margin: 0 0 6px; color: var(--text-secondary); font-size: 14px; }
 .download-card .button { margin-top: auto; align-self: flex-start; }
 .download-note { margin: 18px 0 0; color: var(--text-muted); font-size: 13px; text-align: center; }

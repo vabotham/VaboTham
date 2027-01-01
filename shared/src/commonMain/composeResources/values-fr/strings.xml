@@ -443,7 +443,7 @@
     <string name="undo_label_delete_card">Supprimer « %1$s »</string>
     <string name="auth_session_expired">Session expirée. Veuillez vous reconnecter.</string>
     <string name="auth_not_configured">La connexion n’est pas configurée dans cette version de VaboTham.</string>
-    <string name="auth_keyring_unavailable">Le trousseau système ou le gestionnaire d’identifiants est absent ou verrouillé. Déverrouillez-le puis réessayez de vous connecter.</string>
+    <string name="auth_keyring_unavailable">Le trousseau système ou le gestionnaire d’identifiants est absent ou verrouillé. Sur Debian/Ubuntu installez libsecret-tools, ou sur Arch/Fedora installez libsecret, puis déverrouillez-le et réessayez de vous connecter.</string>
     <string name="auth_uri_handler_unavailable">VaboTham n’a pas pu enregistrer le gestionnaire du lien de connexion (vabotham://). Enregistrez le protocole vabotham:// pour VaboTham dans les paramètres Windows ou réinstallez l’application, puis réessayez.</string>
     <string name="auth_session_not_started">Votre connexion a expiré. Veuillez réessayer.</string>
     <string name="auth_invalid_callback">Impossible de terminer la connexion. Veuillez réessayer.</string>

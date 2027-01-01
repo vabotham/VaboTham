@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | • Finalized **Concept 1** (`Folded Ribbon V-Check`) vector masters & PNG exports<br>• Wired live across Android, Linux Desktop, Web, and Clerk (see [`.llm/FEATURE.md`](../../.llm/FEATURE.md) §2) |
+| Status | • Finalized **Concept 1** (`Folded Ribbon V-Check`) vector masters & PNG exports<br>• Wired live across Android, Windows & Linux Desktop, Web, and Clerk (see [`.llm/FEATURE.md`](../../.llm/FEATURE.md) §2) |
 | Source of Truth | • SVGs in this directory are canonical; regenerate via `generate_brand_assets.py` |
 | Feature/Design Doc | • [`.llm/FEATURE.md`](../../.llm/FEATURE.md) §2 |
 
@@ -63,4 +63,4 @@
 
 ## 5. Code Integration
 
-- Live icons, Compose `KntBrandMark`, Linux tray icon, package ID (`com.vabotham.app`), URI scheme (`vabotham://`), env vars (`VABOTHAM_*`), and desktop XDG/entry/packaging paths are wired to **VaboTham** Concept 1 (`Folded Ribbon V-Check`).
+- Live icons, Compose `KntBrandMark`, Windows ICO + Windows/Linux desktop tray icons, package ID (`com.vabotham.app`), URI scheme (`vabotham://`), env vars (`VABOTHAM_*`), and desktop XDG/entry/Windows MSI/EXE packaging paths are wired to **VaboTham** Concept 1 (`Folded Ribbon V-Check`).

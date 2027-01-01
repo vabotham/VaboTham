@@ -48,7 +48,7 @@ internal object WindowsDesktopIntegration {
             val command = registryCommand(launcherPath) ?: return UriRegistrationResult.Failed
 
             val existing = commandRunner(listOf("reg.exe", "query", COMMAND_KEY, "/ve"))
-            if (existing.exitCode == 0 && parseRegString(existing.output, "(Default)")?.trim() == command) {
+            if (existing.exitCode == 0 && parseRegString(existing.output)?.trim() == command) {
                 return UriRegistrationResult.AlreadyRegistered
             }
 
@@ -56,16 +56,11 @@ internal object WindowsDesktopIntegration {
             if (rootDefault.exitCode != 0) return UriRegistrationResult.Failed
             val urlProtocol = commandRunner(listOf("reg.exe", "add", ROOT_KEY, "/v", "URL Protocol", "/f"))
             if (urlProtocol.exitCode != 0) return UriRegistrationResult.Failed
-            val commandWrite = commandRunner(listOf("reg.exe", "add", COMMAND_KEY, "/ve", "/d", command, "/f"))
-            if (commandWrite.exitCode != 0) {
-                // Java's Windows command-line quoting treats arguments that start/end with quotes as
-                // pre-quoted, so reg.exe parses embedded quotes in `/d` as syntax. Fall back to a
-                // bounded `reg.exe import` for the quoted command value on that known parser error.
-                val syntaxError = commandWrite.output.contains("Invalid syntax", ignoreCase = true) ||
-                    commandWrite.output.contains("REG ADD /?", ignoreCase = true)
-                if (!syntaxError || !importRegistryCommand(command, commandRunner)) {
-                    return UriRegistrationResult.Failed
-                }
+            // Use a locale-independent registry import for the quoted command value: Java's
+            // Windows command-line quoting treats arguments starting/ending with quotes as
+            // pre-quoted, and reg.exe error text is localized.
+            if (!importRegistryCommand(command, commandRunner)) {
+                return UriRegistrationResult.Failed
             }
             UriRegistrationResult.Registered
         } catch (_: Exception) {
@@ -92,10 +87,9 @@ internal object WindowsDesktopIntegration {
         return "\"$clean\" \"%1\""
     }
 
-    internal fun parseRegString(output: String, valueName: String): String? {
+    internal fun parseRegString(output: String): String? {
         output.lineSequence().forEach { line ->
-            if (!line.contains(valueName) || !line.contains("REG_SZ")) return@forEach
-            val idx = line.indexOf("REG_SZ")
+            val idx = line.indexOf("REG_SZ", ignoreCase = true)
             if (idx >= 0) return line.substring(idx + "REG_SZ".length).trim()
         }
         return null
