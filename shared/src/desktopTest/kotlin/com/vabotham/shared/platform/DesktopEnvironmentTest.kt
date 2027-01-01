@@ -28,12 +28,13 @@ class DesktopEnvironmentTest {
         try {
             assertEquals(File(appData, "VaboTham/config.env"), paths.configFile)
             assertEquals(File(appData, "VaboTham/prefs.properties"), paths.prefsFile)
-            assertEquals(File(localAppData, "VaboTham/cache"), paths.workspaceCacheDir)
-            assertEquals(File(localAppData, "VaboTham/logs/app.log"), paths.logFile)
-            assertEquals(File(localAppData, "VaboTham/diagnostics/state.json"), paths.diagnosticsStateFile)
-            assertEquals(File(localAppData, "VaboTham/pkce-pending.properties"), paths.pkcePendingFile)
-            assertEquals(File(localAppData, "VaboTham/single-instance.lock"), paths.singleInstanceLockFile)
-            assertEquals(File(localAppData, "VaboTham/single-instance.state"), paths.singleInstanceStateFile)
+            assertEquals(File(localAppData, "VaboThamData/cache"), paths.workspaceCacheDir)
+            assertEquals(File(localAppData, "VaboThamData/logs/app.log"), paths.logFile)
+            assertEquals(File(localAppData, "VaboThamData/diagnostics/state.json"), paths.diagnosticsStateFile)
+            assertEquals(File(localAppData, "VaboThamData/pkce-pending.properties"), paths.pkcePendingFile)
+            assertEquals(File(localAppData, "VaboThamData/single-instance.lock"), paths.singleInstanceLockFile)
+            assertEquals(File(localAppData, "VaboThamData/single-instance.state"), paths.singleInstanceStateFile)
+            assertEquals(File(localAppData, "VaboTham"), paths.legacyWindowsDataDir)
         } finally {
             appData.parentFile.deleteRecursively()
             localAppData.parentFile.deleteRecursively()
@@ -50,8 +51,8 @@ class DesktopEnvironmentTest {
                 userHome = home.absolutePath,
             )
             assertEquals(File(home, "VaboTham/config.env"), paths.configFile)
-            assertEquals(File(home, "VaboTham/cache"), paths.workspaceCacheDir)
-            assertEquals(File(home, "VaboTham/pkce-pending.properties"), paths.pkcePendingFile)
+            assertEquals(File(home, "VaboThamData/cache"), paths.workspaceCacheDir)
+            assertEquals(File(home, "VaboThamData/pkce-pending.properties"), paths.pkcePendingFile)
         } finally {
             home.deleteRecursively()
         }
@@ -82,6 +83,7 @@ class DesktopEnvironmentTest {
             assertEquals(File(cache, "vabotham/diagnostics/state.json"), paths.diagnosticsStateFile)
             assertEquals(File(state, "vabotham/pkce-pending.properties"), paths.pkcePendingFile)
             assertEquals(File(runtime, "vabotham/single-instance.sock"), paths.singleInstanceSocketFile)
+            assertEquals(null, paths.legacyWindowsDataDir)
         } finally {
             listOf(home, config, cache, state, runtime).forEach { it.deleteRecursively() }
         }

@@ -59,6 +59,71 @@ class WindowsDesktopCleanupTest {
     }
 
     @Test
+    fun cleanupPreservesInstalledProgramFilesAndRemovesLegacyDataEntries() {
+        val root = Files.createTempDirectory("vabotham-win-cleanup-install").toFile()
+        val localAppData = File(root, "Local").apply { mkdirs() }
+        val env = mapOf(
+            "APPDATA" to File(root, "Roaming").apply { mkdirs() }.absolutePath,
+            "LOCALAPPDATA" to localAppData.absolutePath,
+        )
+        val paths = DesktopPaths(DesktopOs.Windows, env)
+        val installDir = paths.legacyWindowsDataDir!!
+        installDir.mkdirs()
+        val launcher = File(installDir, "VaboTham.exe").apply { writeText("launcher") }
+        File(installDir, "app").apply { mkdirs() }
+        File(installDir, "app/app.jar").writeText("jar")
+        File(installDir, "runtime/bin").apply { mkdirs() }
+        File(installDir, "runtime/bin/java.exe").writeText("runtime")
+        // Legacy data entries that older builds stored beside the installed program files.
+        File(installDir, "cache").apply { mkdirs() }
+        File(installDir, "cache/snapshot.json").writeText("{}")
+        File(installDir, "logs").apply { mkdirs() }
+        File(installDir, "logs/app.log").writeText("old log")
+        File(installDir, "diagnostics").apply { mkdirs() }
+        File(installDir, "diagnostics/state.json").writeText("{}")
+        File(installDir, "pkce-pending.properties").writeText("state=old")
+        File(installDir, "single-instance.state").writeText("port=1")
+        File(installDir, "single-instance.lock").writeText("")
+        paths.cacheRootDir.mkdirs()
+        File(paths.cacheRootDir, "diagnostics").apply { mkdirs() }
+        File(paths.cacheRootDir, "diagnostics/state.json").writeText("{}")
+        val (store, _) = fakeStore()
+        val runner: (List<String>) -> WindowsDesktopIntegration.CommandResult = {
+            WindowsDesktopIntegration.CommandResult(0, "")
+        }
+        try {
+            assertTrue(
+                WindowsDesktopCleanup.cleanup(
+                    env = env,
+                    userHome = root.absolutePath,
+                    secretStore = store,
+                    commandRunner = runner,
+                    preserveLockFile = true,
+                ),
+            )
+            assertFalse(File(paths.cacheRootDir, "diagnostics").exists())
+            for (legacy in listOf(
+                "cache",
+                "logs",
+                "diagnostics",
+                "pkce-pending.properties",
+                "single-instance.state",
+                "single-instance.lock",
+            )) {
+                assertFalse(File(installDir, legacy).exists(), "legacy data entry $legacy should be removed")
+            }
+            assertTrue(launcher.isFile, "cleanup must never delete installed program files")
+            assertTrue(File(installDir, "app/app.jar").isFile, "cleanup must never delete installed app resources")
+            assertTrue(
+                File(installDir, "runtime/bin/java.exe").isFile,
+                "cleanup must never delete installed runtime files",
+            )
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun returnsFalseWhenCredentialOrRegistryCleanupFails() {
         val root = Files.createTempDirectory("vabotham-win-cleanup-fail").toFile()
         val env = mapOf(

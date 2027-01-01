@@ -31,6 +31,7 @@ class DesktopPaths(
     val configFile: File
     val prefsFile: File
     val cacheRootDir: File
+    val legacyWindowsDataDir: File?
     val workspaceCacheDir: File
     val logsDir: File
     val logFile: File
@@ -56,6 +57,7 @@ class DesktopPaths(
                     ?: (if (linuxHome.isNotEmpty()) File(linuxHome, ".cache").path else tmp)
                 configDir = File(configBase, "vabotham")
                 cacheRootDir = File(cacheBase, "vabotham")
+                legacyWindowsDataDir = null
                 stateDir = File(stateBase, "vabotham")
                 runtimeDir = File(runtimeBase, "vabotham")
             }
@@ -65,7 +67,9 @@ class DesktopPaths(
                 val localBase = env["LOCALAPPDATA"]?.takeIf { it.isNotBlank() }
                     ?: userHomeValue.ifEmpty { tmp }
                 configDir = File(configBase, "VaboTham")
-                cacheRootDir = File(localBase, "VaboTham")
+                // jpackage per-user installs into %LOCALAPPDATA%\VaboTham; keep user data in a sibling root.
+                cacheRootDir = File(localBase, "VaboThamData")
+                legacyWindowsDataDir = File(localBase, "VaboTham")
                 stateDir = cacheRootDir
                 runtimeDir = cacheRootDir
             }

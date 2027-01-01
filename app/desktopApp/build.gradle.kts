@@ -178,6 +178,8 @@ compose.desktop {
                 iconFile.set(project.file("src/main/resources/vabotham.ico"))
                 menuGroup = "VaboTham"
                 perUserInstall = true
+                // Default per-user install dir is %LOCALAPPDATA%\VaboTham; app data lives in %LOCALAPPDATA%\VaboThamData.
+                // Do not set installationPath; nested per-user install dirs fail WiX ICE64 in JDK 25 jpackage.
                 dirChooser = false
                 shortcut = true
                 // Stable across releases for MSI upgrades; never change this value.
