@@ -20,7 +20,7 @@ python3 tools/dev/check_site.py
 | Path | Purpose |
 | --- | --- |
 | `web/site/index.html` | Public product homepage: shared sticky header (`Overview`, `Features`, `Download`, theme toggle, `Open Web App`) and shared compact footer (`Download`, `Privacy Policy`, `Terms of Service`, `Delete Account`, GitHub icon link, support email), `VaboTham — Boards · Reminders · Focus` hero, showcase sections, feature tiles, and closing CTA |
-| `web/site/download/index.html` | Public Download page (`/download`): compact platform cards with real brand icons and direct stable-name GitHub download links for Windows MSI/EXE, Linux `.deb`/`.rpm`/Arch/portable packages, Google Play testing opt-in, and the signed Android APK; checksum/minisign links and GitHub install/verification guide |
+| `web/site/download/index.html` | Public Download page (`/download`): compact platform cards with real brand icons and direct stable-name GitHub download links for Windows MSI/EXE, Linux `.deb`/`.rpm`/Arch/portable packages, Google Play testing opt-in, and the signed Android APK; all main download/help/verification links open in a new tab/window; checksum/minisign links and GitHub install/verification guide |
 | `web/site/vabotham-minisign.pub` | Minisign Ed25519 public key mirror (must match `tools/release/vabotham-minisign.pub` byte-for-byte) |
 | `web/site/privacy/index.html` | Privacy Policy (`/privacy`) |
 | `web/site/terms/index.html` | Terms of Service (`/terms`) |

@@ -92,6 +92,7 @@ class PageParser(HTMLParser):
         self.inline_styles: list[str] = []
         self.meta: dict[str, str] = {}
         self.landmark_links: dict[str, list[str]] = {"main": [], "header": [], "footer": []}
+        self.main_anchor_targets: list[tuple[str, str]] = []
         self.text_parts: list[str] = []
         self.customer_text_parts: list[str] = []
         self._landmark_stack: list[str] = []
@@ -115,6 +116,8 @@ class PageParser(HTMLParser):
                 if tag == "a":
                     for lm in self._landmark_stack:
                         self.landmark_links[lm].append(attr[key].strip())
+                    if "main" in self._landmark_stack:
+                        self.main_anchor_targets.append((attr[key].strip(), attr.get("target", "").strip()))
         for text_attr in ("alt", "title", "aria-label"):
             if attr.get(text_attr, "").strip():
                 self.customer_text_parts.append(attr[text_attr])
@@ -427,6 +430,9 @@ def main() -> int:
             if forbidden in download_text.lower():
                 errors.append(f"/download must not include '{forbidden}'")
         download_links = [raw.strip() for _, _, raw in download_parser.links]
+        for href, target in download_parser.main_anchor_targets:
+            if href and target != "_blank":
+                errors.append(f"/download link must open in a new tab/window: {href}")
         for tag, key, raw in download_parser.links:
             link = raw.strip()
             parts = urlsplit(link)
