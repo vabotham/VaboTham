@@ -1690,19 +1690,11 @@ html.js-ready .vt-reveal.is-visible {
   box-shadow: 0 28px 70px -16px rgba(9, 13, 30, 0.44);
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.45s ease;
 }
-.floating-shot-tall {
-  width: auto;
-  max-width: 100%;
-  max-height: 760px;
-  margin-inline: auto;
-}
-.floating-shot-drawer {
-  width: auto;
-  max-width: 100%;
-  max-height: 820px;
-  margin-inline: auto;
-  border-radius: 20px;
-}
+.floating-shot-tall { margin-inline: auto; }
+.floating-shot-agenda { max-width: 633px; aspect-ratio: 1000 / 1200; }
+.floating-shot-insights { max-width: 1013px; aspect-ratio: 1600 / 1200; }
+.floating-shot-drawer { margin-inline: auto; border-radius: 20px; }
+.floating-shot-task { max-width: 328px; aspect-ratio: 600 / 1501; }
 .floating-shot-phone {
   width: min(360px, 100%);
   height: auto;

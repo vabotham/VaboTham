@@ -461,6 +461,14 @@ def main() -> int:
                 asset_versions.add(qs)
     if len(asset_versions) != 1 or "" in asset_versions:
         errors.append(f"inconsistent or missing asset cache-bust versions across site pages: {sorted(asset_versions)}")
+    app_shell = ROOT / "app" / "webApp" / "src" / "wasmJsMain" / "resources" / "index.html"
+    if app_shell.is_file():
+        app_shell_text = app_shell.read_text(encoding="utf-8")
+        app_css_match = re.search(r'/assets/css/site\.css\?([^"\']+)', app_shell_text)
+        if app_css_match is None:
+            errors.append("Web App shell missing versioned /assets/css/site.css reference")
+        elif app_css_match.group(1) not in asset_versions:
+            errors.append(f"Web App shell site.css version mismatch: {app_css_match.group(1)}")
 
     site_headers = (SITE / "_headers").read_text(encoding="utf-8") if (SITE / "_headers").is_file() else ""
     root_hdr = re.search(r"(?m)^/\*\s*\n((?:[ \t]+.*\n?)*)", site_headers)

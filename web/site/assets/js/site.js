@@ -59,6 +59,9 @@
     var button = dropdown.querySelector(".nav-dropdown-button");
     var menu = dropdown.querySelector(".nav-dropdown-menu");
     if (!button || !menu) return;
+    var pointerInside = false;
+    dropdown.addEventListener("pointerenter", function () { pointerInside = true; });
+    dropdown.addEventListener("pointerleave", function () { pointerInside = false; });
     button.addEventListener("click", function (event) {
       event.stopPropagation();
       var willOpen = button.getAttribute("aria-expanded") !== "true";
@@ -72,7 +75,12 @@
       if (event.target && event.target.closest && event.target.closest("a")) closeDropdown(dropdown);
     });
     dropdown.addEventListener("focusout", function (event) {
-      if (!event.relatedTarget || !dropdown.contains(event.relatedTarget)) closeDropdown(dropdown);
+      if (!event.relatedTarget) {
+        if (pointerInside) return;
+        closeDropdown(dropdown);
+        return;
+      }
+      if (!dropdown.contains(event.relatedTarget)) closeDropdown(dropdown);
     });
   });
   document.addEventListener("click", function (event) {
@@ -126,6 +134,16 @@
       });
     });
   });
+
+  var phoneGalleries = Array.prototype.slice.call(document.querySelectorAll(".ft-phone-grid"));
+  function syncPhoneGalleryTabs() {
+    phoneGalleries.forEach(function (grid) {
+      if (grid.scrollWidth > grid.clientWidth + 1) grid.setAttribute("tabindex", "0");
+      else grid.removeAttribute("tabindex");
+    });
+  }
+  syncPhoneGalleryTabs();
+  window.addEventListener("resize", syncPhoneGalleryTabs);
 
   var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var revealItems = Array.prototype.slice.call(document.querySelectorAll(".vt-reveal"));
