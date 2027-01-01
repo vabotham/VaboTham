@@ -9,8 +9,8 @@
   <link rel="canonical" href="https://vabotham.com/terms">
   <link rel="icon" type="image/png" sizes="64x64" href="/assets/brand/vabotham_favicon_64.png">
   <link rel="apple-touch-icon" href="/assets/brand/vabotham_logo_512.png">
-  <link rel="stylesheet" href="/assets/css/site.css?v=20261231-1">
-  <script src="/assets/js/theme-init.js?v=20261231-1"></script>
+  <link rel="stylesheet" href="/assets/css/site.css?v=20270101-8">
+  <script src="/assets/js/theme-init.js?v=20270101-8"></script>
 </head>
 <body class="legal-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -21,8 +21,26 @@
         <span class="brand-word">VaboTham</span>
       </a>
       <nav class="site-nav" aria-label="Primary">
-        <a href="/#showcase">Overview</a>
-        <a href="/#features">Features</a>
+        <div class="nav-dropdown">
+          <button class="nav-dropdown-button" type="button" aria-expanded="false" aria-controls="features-menu">
+            <span>Features</span>
+            <svg class="nav-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+          </button>
+          <div class="nav-dropdown-menu" id="features-menu" hidden>
+            <a href="/#showcase">Agenda</a>
+            <a href="/#focus">Focus timer</a>
+            <a href="/#insights">Focus insights</a>
+            <a href="/#task-editor">Task editor</a>
+            <a href="/#sync">Everywhere sync</a>
+            <a href="/#new-board">New board</a>
+            <a href="/#on-your-phone">On your phone</a>
+            <a href="/#features">More features</a>
+            <a href="/#small-details">Small details</a>
+            <a href="/#why-vabotham">Why VaboTham?</a>
+            <a href="/#open-source">Open source</a>
+            <a href="/#faq">FAQ</a>
+          </div>
+        </div>
         <a href="/download">Download</a>
       </nav>
       <div class="nav-actions">
@@ -130,6 +148,6 @@
       <a href="mailto:support@vabotham.com">support@vabotham.com</a>
     </span>
   </footer>
-  <script src="/assets/js/site.js?v=20261231-1" defer></script>
+  <script src="/assets/js/site.js?v=20270101-8" defer></script>
 </body>
 </html>

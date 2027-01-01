@@ -47,6 +47,48 @@
 
   updateThemeButtons();
 
+  var navDropdowns = Array.prototype.slice.call(document.querySelectorAll(".nav-dropdown"));
+  function closeDropdown(dropdown) {
+    var button = dropdown.querySelector(".nav-dropdown-button");
+    var menu = dropdown.querySelector(".nav-dropdown-menu");
+    if (!button || !menu) return;
+    button.setAttribute("aria-expanded", "false");
+    menu.hidden = true;
+  }
+  navDropdowns.forEach(function (dropdown) {
+    var button = dropdown.querySelector(".nav-dropdown-button");
+    var menu = dropdown.querySelector(".nav-dropdown-menu");
+    if (!button || !menu) return;
+    button.addEventListener("click", function (event) {
+      event.stopPropagation();
+      var willOpen = button.getAttribute("aria-expanded") !== "true";
+      navDropdowns.forEach(closeDropdown);
+      if (willOpen) {
+        button.setAttribute("aria-expanded", "true");
+        menu.hidden = false;
+      }
+    });
+    menu.addEventListener("click", function (event) {
+      if (event.target && event.target.closest && event.target.closest("a")) closeDropdown(dropdown);
+    });
+    dropdown.addEventListener("focusout", function (event) {
+      if (!event.relatedTarget || !dropdown.contains(event.relatedTarget)) closeDropdown(dropdown);
+    });
+  });
+  document.addEventListener("click", function (event) {
+    if (event.target && event.target.closest && event.target.closest(".nav-dropdown")) return;
+    navDropdowns.forEach(closeDropdown);
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape") return;
+    navDropdowns.forEach(function (dropdown) {
+      var button = dropdown.querySelector(".nav-dropdown-button");
+      if (!button || button.getAttribute("aria-expanded") !== "true") return;
+      closeDropdown(dropdown);
+      button.focus();
+    });
+  });
+
   document.querySelectorAll("[data-flow]").forEach(function (flow) {
     var tabs = Array.prototype.slice.call(flow.querySelectorAll("[data-flow-tab]"));
     var panels = Array.prototype.slice.call(flow.querySelectorAll("[data-flow-panel]"));

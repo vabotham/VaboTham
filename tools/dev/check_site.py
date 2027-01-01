@@ -27,6 +27,58 @@ GLOBAL_EXTERNAL_ALLOWLIST = {
     "https://developers.google.com/terms/api-services-user-data-policy",
     "https://myaccount.google.com/permissions",
 }
+HOMEPAGE_PAGE = SITE / "index.html"
+HOMEPAGE_EXTERNAL_ALLOWLIST = GLOBAL_EXTERNAL_ALLOWLIST | {
+    "https://github.com/vabotham/VaboTham#self-hosting-the-server",
+}
+HOMEPAGE_SHOTS = (
+    "/assets/img/vabotham-desktop-board.webp",
+    "/assets/img/vabotham-desktop-agenda.webp",
+    "/assets/img/vabotham-desktop-focus.webp",
+    "/assets/img/vabotham-desktop-insights.webp",
+    "/assets/img/vabotham-desktop-task-detail.webp",
+    "/assets/img/vabotham-desktop-board-dark.webp",
+    "/assets/img/vabotham-desktop-agenda-dark.webp",
+    "/assets/img/vabotham-desktop-focus-dark.webp",
+    "/assets/img/vabotham-desktop-insights-dark.webp",
+    "/assets/img/vabotham-desktop-task-detail-dark.webp",
+    "/assets/img/vabotham-android-board-dark.webp",
+    "/assets/img/vabotham-android-board.webp",
+    "/assets/img/vabotham-mobile-checklist.webp",
+    "/assets/img/vabotham-mobile-checklist-dark.webp",
+    "/assets/img/vabotham-mobile-reminder.webp",
+    "/assets/img/vabotham-mobile-reminder-dark.webp",
+    "/assets/img/vabotham-mobile-insights.webp",
+    "/assets/img/vabotham-mobile-insights-dark.webp",
+    "/assets/img/vabotham-mobile-new-board.webp",
+    "/assets/img/vabotham-mobile-new-board-dark.webp",
+)
+HOMEPAGE_THEME_PAIRS = (
+    ("/assets/img/vabotham-desktop-board.webp", "/assets/img/vabotham-desktop-board-dark.webp"),
+    ("/assets/img/vabotham-desktop-agenda.webp", "/assets/img/vabotham-desktop-agenda-dark.webp"),
+    ("/assets/img/vabotham-desktop-focus.webp", "/assets/img/vabotham-desktop-focus-dark.webp"),
+    ("/assets/img/vabotham-desktop-insights.webp", "/assets/img/vabotham-desktop-insights-dark.webp"),
+    ("/assets/img/vabotham-desktop-task-detail.webp", "/assets/img/vabotham-desktop-task-detail-dark.webp"),
+    ("/assets/img/vabotham-android-board.webp", "/assets/img/vabotham-android-board-dark.webp"),
+    ("/assets/img/vabotham-mobile-insights.webp", "/assets/img/vabotham-mobile-insights-dark.webp"),
+    ("/assets/img/vabotham-mobile-checklist.webp", "/assets/img/vabotham-mobile-checklist-dark.webp"),
+    ("/assets/img/vabotham-mobile-reminder.webp", "/assets/img/vabotham-mobile-reminder-dark.webp"),
+    ("/assets/img/vabotham-mobile-new-board.webp", "/assets/img/vabotham-mobile-new-board-dark.webp"),
+)
+HOMEPAGE_SECTION_IDS = (
+    "showcase",
+    "focus",
+    "insights",
+    "task-editor",
+    "sync",
+    "new-board",
+    "on-your-phone",
+    "features",
+    "small-details",
+    "why-vabotham",
+    "open-source",
+    "faq",
+)
 RELEASE_LATEST_DOWNLOAD = "https://github.com/vabotham/VaboTham/releases/latest/download/"
 DOWNLOAD_DIRECT_FILES = (
     "vabotham-windows-x86_64.msi",
@@ -88,6 +140,7 @@ class PageParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.ids: set[str] = set()
         self.links: list[tuple[str, str, str]] = []
+        self.images: list[tuple[str, str]] = []
         self.inline_scripts: list[str] = []
         self.inline_styles: list[str] = []
         self.meta: dict[str, str] = {}
@@ -111,6 +164,8 @@ class PageParser(HTMLParser):
             self._landmark_stack.append(tag)
         if tag in {"a", "link", "script", "img"}:
             key = "src" if tag in {"script", "img"} else "href"
+            if tag == "img":
+                self.images.append((attr.get("src", ""), attr.get("alt", "")))
             if key in attr:
                 self.links.append((tag, key, attr[key]))
                 if tag == "a":
@@ -246,7 +301,9 @@ def main() -> int:
                         errors.append(f"broken anchor {link} in {page.relative_to(ROOT)}")
                 else:
                     allowed_external = (
-                        DOWNLOAD_EXTERNAL_ALLOWLIST if page == DOWNLOAD_PAGE else GLOBAL_EXTERNAL_ALLOWLIST
+                        DOWNLOAD_EXTERNAL_ALLOWLIST if page == DOWNLOAD_PAGE
+                        else HOMEPAGE_EXTERNAL_ALLOWLIST if page == HOMEPAGE_PAGE
+                        else GLOBAL_EXTERNAL_ALLOWLIST
                     )
                     if link not in allowed_external:
                         errors.append(f"external link not allowed '{link}' in {page.relative_to(ROOT)}")
@@ -318,15 +375,8 @@ def main() -> int:
         for needle in ("personal task organizer", "sign in with email", "google", "windows"):
             if needle not in homepage_text:
                 errors.append(f"homepage missing clear app/sign-in description: {needle}")
-        img_srcs = {raw for tag, _, raw in homepage_parser.links if tag == "img"}
-        for shot in (
-            "/assets/img/vabotham-desktop-board.webp",
-            "/assets/img/vabotham-desktop-agenda.webp",
-            "/assets/img/vabotham-desktop-focus.webp",
-            "/assets/img/vabotham-desktop-insights.webp",
-            "/assets/img/vabotham-desktop-task-detail.webp",
-            "/assets/img/vabotham-android-board.webp",
-        ):
+        img_srcs = {"/" + raw.strip().lstrip("/") for tag, _, raw in homepage_parser.links if tag == "img"}
+        for shot in HOMEPAGE_SHOTS:
             if shot not in img_srcs:
                 errors.append(f"homepage missing real app screenshot: {shot}")
     for needle in ("google api services user data policy", "limited use"):
@@ -360,6 +410,11 @@ def main() -> int:
         header_links = page_parser.landmark_links["header"]
         if "/app/" not in header_links:
             errors.append(f"site header must include the '/app/' CTA in {page_path.relative_to(ROOT)}")
+        if 'class="nav-dropdown-button"' not in page_text or 'class="nav-dropdown-menu"' not in page_text:
+            errors.append(f"site header must include shared Features dropdown in {page_path.relative_to(ROOT)}")
+        for anchor_id in HOMEPAGE_SECTION_IDS:
+            if f"/#{anchor_id}" not in header_links:
+                errors.append(f"site header missing Features menu link '/#{anchor_id}' in {page_path.relative_to(ROOT)}")
         for link in header_links:
             header_path = urlsplit(link).path.rstrip("/") or "/"
             if header_path in ("/privacy", "/terms"):
@@ -373,9 +428,13 @@ def main() -> int:
         for tag, key, raw in page_parser.links:
             if "github.com" in raw.lower() and (tag != "a" or key != "href" or raw.strip() != "https://github.com/vabotham/VaboTham"):
                 if not (
-                    page_path == DOWNLOAD_PAGE
-                    and raw.strip() in DOWNLOAD_EXTERNAL_ALLOWLIST
-                    and "github.com/vabotham/VaboTham" in raw
+                    (
+                        page_path == DOWNLOAD_PAGE
+                        and raw.strip() in DOWNLOAD_EXTERNAL_ALLOWLIST
+                    ) or (
+                        page_path == HOMEPAGE_PAGE
+                        and raw.strip() in HOMEPAGE_EXTERNAL_ALLOWLIST
+                    )
                 ):
                     errors.append(f"non-canonical github.com reference '{raw}' in {page_path.relative_to(ROOT)}")
         for lm in ("header", "main"):
@@ -383,11 +442,16 @@ def main() -> int:
                 if "github.com" in link.lower():
                     if page_path == DOWNLOAD_PAGE and link.strip() in DOWNLOAD_EXTERNAL_ALLOWLIST:
                         continue
+                    if page_path == HOMEPAGE_PAGE and link.strip() in HOMEPAGE_EXTERNAL_ALLOWLIST:
+                        continue
                     errors.append(f"github.com link '{link}' must stay in footer only in {page_path.relative_to(ROOT)}")
         if "/download" not in header_links:
             errors.append(f"site header must include '/download' link in {page_path.relative_to(ROOT)}")
         if "/download" not in footer_links:
             errors.append(f"site footer must include '/download' link in {page_path.relative_to(ROOT)}")
+        page_img_srcs = [raw.strip() for tag, _, raw in page_parser.links if tag == "img"]
+        if len(page_img_srcs) != len(set(page_img_srcs)):
+            errors.append(f"page must not reuse the same image in multiple places: {page_path.relative_to(ROOT)}")
 
     asset_versions: set[str] = set()
     for page, parser in pages.items():
@@ -452,6 +516,52 @@ def main() -> int:
         ) + tuple(RELEASE_LATEST_DOWNLOAD + name for name in DOWNLOAD_DIRECT_FILES):
             if required_link not in download_links:
                 errors.append(f"/download missing link: {required_link}")
+    if homepage_parser is not None:
+        homepage_text_all = " ".join(homepage_parser.text_parts + homepage_parser.customer_text_parts).lower()
+        for needle in (
+            "open source",
+            "self-host",
+            "windows",
+            "linux",
+            "android",
+            "web",
+            "repeating reminders",
+            "focus",
+            "privacy",
+            "no ads",
+            "why one app",
+            "common questions",
+        ):
+            if needle not in homepage_text_all:
+                errors.append(f"homepage missing required content: {needle}")
+        for anchor_id in HOMEPAGE_SECTION_IDS:
+            if anchor_id not in homepage_parser.ids:
+                errors.append(f"homepage missing section anchor id: #{anchor_id}")
+        for required_link in (
+            "/app/",
+            "/download",
+            "/privacy",
+            "https://github.com/vabotham/VaboTham",
+            "https://github.com/vabotham/VaboTham#self-hosting-the-server",
+        ):
+            if required_link not in [raw.strip() for _, _, raw in homepage_parser.links]:
+                errors.append(f"homepage missing link: {required_link}")
+        homepage_img_srcs = ["/" + raw.strip().lstrip("/") for tag, _, raw in homepage_parser.links if tag == "img"]
+        for img_src, img_alt in homepage_parser.images:
+            norm_src = "/" + img_src.strip().lstrip("/")
+            if norm_src in HOMEPAGE_SHOTS and not img_alt.strip():
+                errors.append(f"homepage screenshot missing non-empty alt: {img_src}")
+        for shot in HOMEPAGE_SHOTS:
+            if shot not in homepage_img_srcs:
+                errors.append(f"homepage missing real app screenshot: {shot}")
+            if not (SITE / shot.lstrip("/")).is_file():
+                errors.append(f"homepage screenshot file missing: {shot}")
+        for light_shot, dark_shot in HOMEPAGE_THEME_PAIRS:
+            if light_shot not in homepage_img_srcs or dark_shot not in homepage_img_srcs:
+                errors.append(f"homepage missing light/dark screenshot pair: {light_shot} + {dark_shot}")
+        homepage_html = (SITE / "index.html").read_text(encoding="utf-8")
+        if "theme-shot-light" not in homepage_html or "theme-shot-dark" not in homepage_html:
+            errors.append("homepage missing theme-aware screenshot classes")
     if not VERIFY_PUBLIC_KEY.is_file() or not REPO_PUBLIC_KEY.is_file():
         errors.append("minisign public key must exist in both web/site and tools/release")
     elif VERIFY_PUBLIC_KEY.read_bytes() != REPO_PUBLIC_KEY.read_bytes():
