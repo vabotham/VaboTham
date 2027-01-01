@@ -12,8 +12,8 @@
   <link rel="icon" type="image/png" sizes="64x64" href="/assets/brand/vabotham_favicon_64.png">
   <link rel="apple-touch-icon" href="/assets/brand/vabotham_logo_512.png">
   <link rel="manifest" href="/site.webmanifest">
-  <link rel="stylesheet" href="/assets/css/site.css?v=20261231-1">
-  <script src="/assets/js/theme-init.js?v=20261231-1"></script>
+  <link rel="stylesheet" href="/assets/css/site.css?v=20270101-9">
+  <script src="/assets/js/theme-init.js?v=20270101-9"></script>
 </head>
 <body class="public-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -25,8 +25,26 @@
         <span class="brand-word">VaboTham</span>
       </a>
       <nav class="site-nav" aria-label="Primary">
-        <a href="/#showcase">Overview</a>
-        <a href="/#features">Features</a>
+        <div class="nav-dropdown">
+          <button class="nav-dropdown-button" type="button" aria-expanded="false" aria-controls="features-menu">
+            <span>Features</span>
+            <svg class="nav-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+          </button>
+          <div class="nav-dropdown-menu" id="features-menu" hidden>
+            <a href="/#showcase">Agenda</a>
+            <a href="/#focus">Focus timer</a>
+            <a href="/#insights">Focus insights</a>
+            <a href="/#task-editor">Task editor</a>
+            <a href="/#sync">Everywhere sync</a>
+            <a href="/#new-board">New board</a>
+            <a href="/#on-your-phone">On your phone</a>
+            <a href="/#features">More features</a>
+            <a href="/#small-details">Small details</a>
+            <a href="/#why-vabotham">Why VaboTham?</a>
+            <a href="/#open-source">Open source</a>
+            <a href="/#faq">FAQ</a>
+          </div>
+        </div>
         <a href="/download">Download</a>
       </nav>
       <div class="nav-actions">
@@ -61,8 +79,16 @@
 
       <div class="hero-shot-stage hero-anim hero-anim-5">
         <img
-          class="hero-shot-img"
+          class="hero-shot-img theme-shot-light"
           src="/assets/img/vabotham-desktop-board.webp"
+          alt="VaboTham desktop app showing To Do, In Progress, and Done lists with checklists, due dates, and reminders"
+          width="1600"
+          height="1000"
+          decoding="async"
+        >
+        <img
+          class="hero-shot-img theme-shot-dark"
+          src="/assets/img/vabotham-desktop-board-dark.webp"
           alt="VaboTham desktop app showing To Do, In Progress, and Done lists with checklists, due dates, and reminders"
           width="1600"
           height="1000"
@@ -77,7 +103,20 @@
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
           <div>
             <strong>Cross-Platform</strong>
-            <span>Web, Windows, Linux &amp; Android</span>
+            <span class="platform-os-icons" role="list" aria-label="Available on Web, Windows, Linux, and Android">
+              <span class="platform-os" role="listitem" tabindex="0" aria-label="Web app — use it in your browser" data-tooltip="Web app">
+                <svg class="platform-os-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
+              </span>
+              <span class="platform-os" role="listitem" tabindex="0" aria-label="Windows desktop app" data-tooltip="Windows desktop app">
+                <span class="os-icon os-icon-windows" aria-hidden="true"></span>
+              </span>
+              <span class="platform-os" role="listitem" tabindex="0" aria-label="Linux desktop app" data-tooltip="Linux desktop app">
+                <span class="os-icon os-icon-linux" aria-hidden="true"></span>
+              </span>
+              <span class="platform-os" role="listitem" tabindex="0" aria-label="Android app" data-tooltip="Android app">
+                <span class="os-icon os-icon-android" aria-hidden="true"></span>
+              </span>
+            </span>
           </div>
         </div>
         <div class="platform-badge vt-reveal">
@@ -112,14 +151,23 @@
           <p>Gather overdue, today’s, and upcoming tasks from every board into one chronological timeline. Snooze reminders by 10 minutes or mark repeating routines done until next time.</p>
           <ul class="split-list">
             <li>Daily, weekly, monthly, and yearly rules</li>
-            <li>One-tap snooze or complete until next cycle</li>
+            <li>One-tap snooze or done until next time</li>
             <li>Tasks from every board in one calm schedule</li>
           </ul>
         </div>
         <div class="split-visual">
           <img
-            class="floating-shot floating-shot-tall"
+            class="floating-shot floating-shot-tall floating-shot-agenda theme-shot-light"
             src="/assets/img/vabotham-desktop-agenda.webp"
+            alt="VaboTham Agenda panel showing overdue, today, and upcoming scheduled tasks with Move to today and Dismiss actions"
+            width="1000"
+            height="1200"
+            loading="lazy"
+            decoding="async"
+          >
+          <img
+            class="floating-shot floating-shot-tall floating-shot-agenda theme-shot-dark"
+            src="/assets/img/vabotham-desktop-agenda-dark.webp"
             alt="VaboTham Agenda panel showing overdue, today, and upcoming scheduled tasks with Move to today and Dismiss actions"
             width="1000"
             height="1200"
@@ -130,13 +178,22 @@
       </div>
     </section>
 
-    <section class="spotlight-section spotlight-emerald" aria-labelledby="focus-spotlight-title">
+    <section id="focus" class="spotlight-section spotlight-emerald" aria-labelledby="focus-spotlight-title">
       <div class="spotlight-container spotlight-grid spotlight-grid-reverse vt-reveal">
         <div class="split-visual">
           <img
-            class="floating-shot"
+            class="floating-shot theme-shot-light"
             src="/assets/img/vabotham-desktop-focus.webp"
-            alt="VaboTham Focus timer session panel showing an active countdown linked to a task with pause and +5 min controls"
+            alt="VaboTham Focus session paused at 11:37 of 15 minutes for the task Sketch watercolor landscape study, with Resume, +5 min, Discard, and Finish &amp; save controls"
+            width="1600"
+            height="800"
+            loading="lazy"
+            decoding="async"
+          >
+          <img
+            class="floating-shot theme-shot-dark"
+            src="/assets/img/vabotham-desktop-focus-dark.webp"
+            alt="VaboTham Focus session showing a running 04:49 countdown for Reserve museum timed-entry tickets with Pause, +5 min, Discard, and Finish &amp; save controls"
             width="1600"
             height="800"
             loading="lazy"
@@ -156,23 +213,32 @@
       </div>
     </section>
 
-    <section class="spotlight-section spotlight-indigo" aria-labelledby="insights-spotlight-title">
+    <section id="insights" class="spotlight-section spotlight-indigo" aria-labelledby="insights-spotlight-title">
       <div class="spotlight-container spotlight-grid spotlight-grid-square vt-reveal">
         <div class="split-copy">
           <span class="split-eyebrow">Focus Insights</span>
           <h2 id="insights-spotlight-title">See how your focus time adds up</h2>
           <p>Check focus totals for today and across recent days, filter by board, inspect your daily breakdown and time by task, and track active days plus your current and longest streaks.</p>
           <ul class="split-list">
-            <li>Stacked 7 to 60-day focus breakdown</li>
-            <li>Top tasks ranked by time &amp; sessions</li>
-            <li>Full-year activity heatmap &amp; streak counters</li>
+            <li>Day-by-day focus chart for 7 to 60 days</li>
+            <li>Top tasks ranked by time and sessions</li>
+            <li>Year-at-a-glance focus calendar &amp; streaks</li>
           </ul>
         </div>
         <div class="split-visual">
           <img
-            class="floating-shot floating-shot-tall"
+            class="floating-shot floating-shot-tall floating-shot-insights theme-shot-light"
             src="/assets/img/vabotham-desktop-insights.webp"
-            alt="VaboTham Focus Insights panel showing summary totals, 7-day stacked bar breakdown, and time by task bars"
+            alt="VaboTham Focus Insights panel showing summary totals, a 14-day stacked focus chart, and time by task bars"
+            width="1600"
+            height="1200"
+            loading="lazy"
+            decoding="async"
+          >
+          <img
+            class="floating-shot floating-shot-tall floating-shot-insights theme-shot-dark"
+            src="/assets/img/vabotham-desktop-insights-dark.webp"
+            alt="VaboTham Focus Insights panel showing summary totals, a 14-day stacked focus chart, and time by task bars"
             width="1600"
             height="1200"
             loading="lazy"
@@ -182,15 +248,24 @@
       </div>
     </section>
 
-    <section class="spotlight-section spotlight-emerald" aria-labelledby="task-detail-spotlight-title">
+    <section id="task-editor" class="spotlight-section spotlight-emerald" aria-labelledby="task-detail-spotlight-title">
       <div class="spotlight-container spotlight-grid spotlight-grid-phone spotlight-grid-reverse vt-reveal">
         <div class="split-visual">
           <img
-            class="floating-shot floating-shot-drawer"
+            class="floating-shot floating-shot-drawer floating-shot-task theme-shot-light"
             src="/assets/img/vabotham-desktop-task-detail.webp"
-            alt="VaboTham Task Editor panel showing a description preview, checklist items, due date, tag, reminder, and quick focus presets"
-            width="500"
-            height="1000"
+            alt="VaboTham Task Editor panel showing a description preview, a 2 of 4 checklist, due date, color tags, a weekly reminder, focus time, and 15, 25, 45, or 60-minute focus buttons"
+            width="600"
+            height="1501"
+            loading="lazy"
+            decoding="async"
+          >
+          <img
+            class="floating-shot floating-shot-drawer floating-shot-task theme-shot-dark"
+            src="/assets/img/vabotham-desktop-task-detail-dark.webp"
+            alt="VaboTham Task Editor panel showing a description preview, a 2 of 4 checklist, due date, color tags, a weekly reminder, focus time, and 15, 25, 45, or 60-minute focus buttons"
+            width="600"
+            height="1501"
             loading="lazy"
             decoding="async"
           >
@@ -198,17 +273,18 @@
         <div class="split-copy">
           <span class="split-eyebrow split-eyebrow-emerald">Task Editor</span>
           <h2 id="task-detail-spotlight-title">Checklists, notes, and repeating reminders in one place</h2>
-          <p>Open any task to add formatted notes, break big goals into checklist steps, set exact due dates, and configure one-time or repeating reminders — plus 15 to 60 minute focus buttons built right in.</p>
+          <p>Open any task to add formatted notes, break big goals into checklist steps, set exact due dates, and configure one-time or repeating reminders — plus 15, 25, 45, or 60-minute focus buttons built right in.</p>
           <ul class="split-list">
             <li>Break work into interactive checklists</li>
             <li>Set repeating rules or snooze reminders</li>
             <li>Start a focus session from the same panel</li>
+            <li>Save tasks as templates or copy them with just the details you want</li>
           </ul>
         </div>
       </div>
     </section>
 
-    <section class="spotlight-section spotlight-indigo" aria-labelledby="sync-spotlight-title">
+    <section id="sync" class="spotlight-section spotlight-indigo" aria-labelledby="sync-spotlight-title">
       <div class="spotlight-container spotlight-grid spotlight-grid-phone vt-reveal">
         <div class="split-copy">
           <span class="split-eyebrow">Everywhere Sync</span>
@@ -218,14 +294,143 @@
         </div>
         <div class="split-visual split-visual-phone">
           <img
-            class="floating-shot floating-shot-phone"
+            class="floating-shot floating-shot-phone theme-shot-light"
             src="/assets/img/vabotham-android-board.webp"
-            alt="VaboTham mobile app showing Home and Errands tasks, checklists, and reminders"
+            alt="VaboTham mobile app showing the Home &amp; Errands board’s Done list with color tags, due dates, and reminder badges"
             width="1080"
-            height="2340"
+            height="2347"
             loading="lazy"
             decoding="async"
           >
+          <img
+            class="floating-shot floating-shot-phone theme-shot-dark"
+            src="/assets/img/vabotham-android-board-dark.webp"
+            alt="VaboTham mobile app showing the Home &amp; Errands board’s Done list with color tags, due dates, and reminder badges"
+            width="1080"
+            height="2347"
+            loading="lazy"
+            decoding="async"
+          >
+        </div>
+      </div>
+    </section>
+
+    <section id="new-board" class="spotlight-section spotlight-emerald" aria-labelledby="new-board-title">
+      <div class="spotlight-container spotlight-grid spotlight-grid-phone spotlight-grid-reverse vt-reveal">
+        <div class="split-visual split-visual-phone">
+          <img
+            class="floating-shot floating-shot-phone theme-shot-light"
+            src="/assets/img/vabotham-mobile-new-board.webp"
+            alt="VaboTham New board screen on a phone showing an editable board name, emoji and color/background buttons, template choices, and an Add example tasks checkbox"
+            width="1080"
+            height="2347"
+            loading="lazy"
+            decoding="async"
+          >
+          <img
+            class="floating-shot floating-shot-phone theme-shot-dark"
+            src="/assets/img/vabotham-mobile-new-board-dark.webp"
+            alt="VaboTham New board screen on a phone showing an editable board name, emoji and color/background buttons, template choices, and an Add example tasks checkbox"
+            width="1080"
+            height="2347"
+            loading="lazy"
+            decoding="async"
+          >
+        </div>
+        <div class="split-copy">
+          <span class="split-eyebrow split-eyebrow-emerald">New board</span>
+          <h2 id="new-board-title">Start with a board that fits</h2>
+          <p>Create a board from a ready-made template like Simple board, Weekly planner, Daily routines, Study &amp; learning, or Weekly review. Give it an emoji, pick a color and background pattern, and add optional example tasks to get going.</p>
+          <ul class="split-list">
+            <li>Six templates, including a blank board</li>
+            <li>Emoji, board color, and seven background patterns</li>
+            <li>Optional example tasks for a head start</li>
+            </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="on-your-phone" class="ft-section ft-mobile-details" aria-labelledby="mobile-details-title">
+      <div class="ft-container">
+        <div class="ft-heading ft-heading-center">
+          <span class="section-kicker">On your phone</span>
+          <h2 id="mobile-details-title">The details that keep you moving</h2>
+          <p>Use VaboTham online, on Windows or Linux desktop, or on Android. Open any task on your phone to write notes, work through a checklist, set a due date, add color tags, and manage repeating reminders — then check your focus insights on the go.</p>
+        </div>
+        <p class="ft-swipe-hint" aria-hidden="true">Swipe or scroll for more →</p>
+        <div class="ft-phone-grid" role="group" aria-label="Mobile feature details; swipe or scroll sideways to see all three">
+          <figure class="ft-phone-item">
+            <img
+              class="ft-phone-shot theme-shot-light"
+              src="/assets/img/vabotham-mobile-checklist.webp"
+              alt="VaboTham on a phone showing the Plan weekly grocery run task with formatted notes and a checklist marked 2 of 4 done"
+              width="720"
+              height="1560"
+              loading="lazy"
+              decoding="async"
+            >
+            <img
+              class="ft-phone-shot theme-shot-dark"
+              src="/assets/img/vabotham-mobile-checklist-dark.webp"
+              alt="VaboTham on a phone showing the Plan weekly grocery run task with formatted notes and a checklist marked 2 of 4 done"
+              width="720"
+              height="1560"
+              loading="lazy"
+              decoding="async"
+            >
+            <figcaption class="ft-phone-caption">
+              <strong>Notes and checklists</strong>
+              <span>Write down the details, break work into steps, and see how much is done.</span>
+            </figcaption>
+          </figure>
+          <figure class="ft-phone-item">
+            <img
+              class="ft-phone-shot theme-shot-light"
+              src="/assets/img/vabotham-mobile-reminder.webp"
+              alt="Lower part of the Plan weekly grocery run task on a phone, showing a due date, color tags, a weekly repeating reminder with Done until next time, plus the checklist"
+              width="720"
+              height="1560"
+              loading="lazy"
+              decoding="async"
+            >
+            <img
+              class="ft-phone-shot theme-shot-dark"
+              src="/assets/img/vabotham-mobile-reminder-dark.webp"
+              alt="Lower part of the Plan weekly grocery run task on a phone, showing a due date, color tags, a weekly repeating reminder with Done until next time, plus the checklist"
+              width="720"
+              height="1560"
+              loading="lazy"
+              decoding="async"
+            >
+            <figcaption class="ft-phone-caption">
+              <strong>Due dates, tags, and reminders</strong>
+              <span>Set an exact date and time, add color tags to organize tasks, and choose daily, weekly, monthly, or yearly reminders — then mark them done until next time.</span>
+            </figcaption>
+          </figure>
+          <figure class="ft-phone-item">
+            <img
+              class="ft-phone-shot theme-shot-light"
+              src="/assets/img/vabotham-mobile-insights.webp"
+              alt="VaboTham on a phone showing the Insights screen with today’s focus time, a 14-day focus chart, and time by task"
+              width="720"
+              height="1564"
+              loading="lazy"
+              decoding="async"
+            >
+            <img
+              class="ft-phone-shot theme-shot-dark"
+              src="/assets/img/vabotham-mobile-insights-dark.webp"
+              alt="VaboTham on a phone showing the Insights screen with today’s focus time, a 14-day focus chart, and time by task"
+              width="720"
+              height="1564"
+              loading="lazy"
+              decoding="async"
+            >
+            <figcaption class="ft-phone-caption">
+              <strong>Focus insights on the go</strong>
+              <span>Check today’s focus time, daily trends, and time by task from your phone.</span>
+            </figcaption>
+          </figure>
         </div>
       </div>
     </section>
@@ -284,8 +489,144 @@
               <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
             </span>
             <h3>Offline &amp; private</h3>
-            <p>Access saved tasks offline on Windows, Linux desktop, and Android. No ads, no selling your data, and delete your account anytime from Settings.</p>
+            <p>Read saved tasks offline on Windows, Linux desktop, and Android. No ads, no selling your data, and delete your account anytime from Settings.</p>
           </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="small-details" class="ft-section ft-small-details" aria-labelledby="small-details-title">
+      <div class="ft-container">
+        <div class="ft-heading">
+          <span class="section-kicker">Small details</span>
+          <h2 id="small-details-title">Small touches that keep planning quick</h2>
+          <p>Filtering, tagging, dragging, and history are built in — so everyday planning takes less effort.</p>
+        </div>
+        <div class="ft-extra-grid">
+          <article class="ft-extra">
+            <span class="ft-extra-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg></span>
+            <h3>Filter by tags</h3>
+            <p>Combine tags to narrow a board to just the tasks you need, then clear the filter in one tap.</p>
+          </article>
+          <article class="ft-extra">
+            <span class="ft-extra-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.5"/></svg></span>
+            <h3>Colored tags</h3>
+            <p>Create your own colored tags for each board and spot what matters at a glance.</p>
+          </article>
+          <article class="ft-extra">
+            <span class="ft-extra-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 6h8M8 12h8M8 18h8"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></span>
+            <h3>Drag and reorder</h3>
+            <p>Drag tasks between lists on phone, web, and desktop, and reorder lists to match your flow.</p>
+          </article>
+          <article class="ft-extra">
+            <span class="ft-extra-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></span>
+            <h3>Focus session history</h3>
+            <p>Open History to revisit recent sessions, filter by date range or board, and tap Repeat to load a past session again.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="why-vabotham" class="ft-section ft-compare" aria-labelledby="ft-compare-title">
+      <div class="ft-container">
+        <div class="ft-heading">
+          <span class="section-kicker">Why one app?</span>
+          <h2 id="ft-compare-title">Less switching. More finishing.</h2>
+          <p>Most people use one app for planning, another for reminders, and another for focus. VaboTham keeps the whole loop together.</p>
+        </div>
+        <div class="ft-table-wrap">
+          <table class="ft-table" aria-label="VaboTham compared with using separate apps">
+            <thead>
+              <tr>
+                <th scope="col">What you need</th>
+                <th scope="col">Using separate apps</th>
+                <th scope="col">With VaboTham</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Boards, repeating reminders, and a focus timer</th>
+                <td data-label="Using separate apps">Usually three different tools</td>
+                <td data-label="With VaboTham">All in one place</td>
+              </tr>
+              <tr>
+                <th scope="row">Works across your devices</th>
+                <td data-label="Using separate apps">Depends on the app</td>
+                <td data-label="With VaboTham">Web, Windows, Linux, and Android</td>
+              </tr>
+              <tr>
+                <th scope="row">Free and open source</th>
+                <td data-label="Using separate apps">Not always</td>
+                <td data-label="With VaboTham">Yes — inspect the code and run your own copy</td>
+              </tr>
+              <tr>
+                <th scope="row">Works offline</th>
+                <td data-label="Using separate apps">Often limited</td>
+                <td data-label="With VaboTham">Read saved tasks on Windows, Linux desktop, and Android</td>
+              </tr>
+              <tr>
+                <th scope="row">No ads or tracking cookies</th>
+                <td data-label="Using separate apps">Not guaranteed</td>
+                <td data-label="With VaboTham">Always</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="open-source" class="ft-open-section" aria-labelledby="ft-open-title">
+      <div class="ft-container">
+        <div class="ft-open-card">
+          <div>
+            <span class="section-kicker">Open source</span>
+            <h2 id="ft-open-title">Free to use. Open to inspect. Yours to run.</h2>
+            <p>VaboTham is free and open source. Use it online at vabotham.com, or run your own copy on your own server. Export your boards, reminders, and focus history from Settings.</p>
+          </div>
+          <div class="ft-open-links">
+            <a class="button button-primary button-pill" href="/download">Download VaboTham</a>
+            <a class="button button-ghost button-pill" href="https://github.com/vabotham/VaboTham">View code on GitHub</a>
+            <a class="button button-soft button-pill" href="https://github.com/vabotham/VaboTham#self-hosting-the-server">Self-hosting guide</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="ft-section ft-faq" aria-labelledby="ft-faq-title">
+      <div class="ft-container">
+        <div class="ft-heading ft-heading-center">
+          <span class="section-kicker">Common questions</span>
+          <h2 id="ft-faq-title">Good to know</h2>
+        </div>
+        <div class="ft-faq-list">
+          <details class="ft-faq-item">
+            <summary>Is VaboTham free?</summary>
+            <p>Yes. VaboTham is free and open source. You can use it online or run your own copy from the public code.</p>
+          </details>
+          <details class="ft-faq-item">
+            <summary>Which devices can I use?</summary>
+            <p>Windows and Linux desktop apps, an Android app, and a web app that works in modern desktop and mobile browsers.</p>
+          </details>
+          <details class="ft-faq-item">
+            <summary>Does it work offline?</summary>
+            <p>Saved tasks stay readable offline on Windows, Linux desktop, and Android. While offline, tasks are read-only; the Focus timer still works and finished sessions sync when you reconnect.</p>
+          </details>
+          <details class="ft-faq-item">
+            <summary>Can I bring my boards from Trello?</summary>
+            <p>Yes. Download your board from Trello as a file, then import it when you create a board in VaboTham. Your lists, tasks, checklists, tags, and due dates come over too.</p>
+          </details>
+          <details class="ft-faq-item">
+            <summary>Can I reuse a task?</summary>
+            <p>Yes. Save a task as a template, or copy a task and choose whether to keep its description, tags, and checklist.</p>
+          </details>
+          <details class="ft-faq-item">
+            <summary>What about my privacy?</summary>
+            <p>No ads or tracking cookies. Anonymous error reports are optional and off by default; they never include your tasks, notes, or sign-in details. Read our <a href="/privacy">Privacy Policy</a> for the full details.</p>
+          </details>
+          <details class="ft-faq-item">
+            <summary>Do I need to run my own server?</summary>
+            <p>No. Use the online app at vabotham.com, or run your own copy if you prefer.</p>
+          </details>
         </div>
       </div>
     </section>
@@ -316,6 +657,6 @@
     </span>
   </footer>
 
-  <script src="/assets/js/site.js?v=20261231-1" defer></script>
+  <script src="/assets/js/site.js?v=20270101-9" defer></script>
 </body>
 </html>
