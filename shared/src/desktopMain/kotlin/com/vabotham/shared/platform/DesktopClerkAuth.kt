@@ -160,6 +160,13 @@ class DesktopClerkAuth(
     private fun emailFromToken(token: String?): String =
         jwtOrNull(token)?.let { emailFromClaims(decodeClaims(it)) }.orEmpty()
 
+    private fun keyringUnavailableError(): UiMessage =
+        if (os == DesktopOs.Linux) {
+            uiMessage(UiMessageKey.AuthKeyringUnavailableLinux)
+        } else {
+            uiMessage(UiMessageKey.AuthKeyringUnavailable)
+        }
+
     private fun storedEmail(): String =
         (secretStore.read("user_email") as? SecretReadResult.Found)?.value?.trim().orEmpty()
 
@@ -226,7 +233,7 @@ class DesktopClerkAuth(
         if (accessResult is SecretReadResult.Unavailable || refreshResult is SecretReadResult.Unavailable) {
             accessToken = null
             refreshToken = null
-            _error.value = uiMessage(UiMessageKey.AuthKeyringUnavailable)
+            _error.value = keyringUnavailableError()
             _state.value = AuthState.SignedOut
             return@withContext
         }
@@ -282,7 +289,7 @@ class DesktopClerkAuth(
                 UriRegistrationResult.Registered, UriRegistrationResult.AlreadyRegistered -> Unit
             }
             if (!secretStore.isAvailable()) {
-                _error.value = uiMessage(UiMessageKey.AuthKeyringUnavailable)
+                _error.value = keyringUnavailableError()
                 _state.value = AuthState.SignedOut
                 return
             }
@@ -437,7 +444,7 @@ class DesktopClerkAuth(
                 accessToken = null
                 refreshToken = null
                 clearStoredAuthSecrets()
-                return Result.failure(AuthTokenFailure(uiMessage(UiMessageKey.AuthKeyringUnavailable)))
+                return Result.failure(AuthTokenFailure(keyringUnavailableError()))
             }
             accessToken = chosen
             persistEmail(emailFromToken(idToken).ifBlank { emailFromToken(access) })
@@ -446,7 +453,7 @@ class DesktopClerkAuth(
                     accessToken = null
                     refreshToken = null
                     clearStoredAuthSecrets()
-                    return Result.failure(AuthTokenFailure(uiMessage(UiMessageKey.AuthKeyringUnavailable)))
+                    return Result.failure(AuthTokenFailure(keyringUnavailableError()))
                 }
                 refreshToken = it
             }
@@ -484,7 +491,7 @@ class DesktopClerkAuth(
             onSuccess = { it },
             onFailure = { error ->
                 val keyringMessage = (error as? AuthTokenFailure)
-                    ?.takeIf { it.uiMessage == uiMessage(UiMessageKey.AuthKeyringUnavailable) }
+                    ?.takeIf { it.uiMessage == keyringUnavailableError() }
                     ?.uiMessage
                 if (keyringMessage != null || isAuthFailure(error)) {
                     accessToken = null

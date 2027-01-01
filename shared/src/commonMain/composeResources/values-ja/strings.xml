@@ -443,7 +443,8 @@
     <string name="undo_label_delete_card">「%1$s」を削除</string>
     <string name="auth_session_expired">セッションの有効期限が切れました。もう一度ログインしてください。</string>
     <string name="auth_not_configured">このバージョンのVaboThamではログインが設定されていません。</string>
-    <string name="auth_keyring_unavailable">システムのキーリングまたは資格情報マネージャーが見つからないかロックされています。Debian/Ubuntu では libsecret-tools、Arch/Fedora では libsecret をインストールしてからロックを解除し、再度サインインしてください。</string>
+    <string name="auth_keyring_unavailable">システムのキーリングまたは資格情報マネージャーが見つからないかロックされています。ロックを解除してから再度サインインしてください。</string>
+    <string name="auth_keyring_unavailable_linux">システムのキーリングが見つからないかロックされています。Debian/Ubuntu では libsecret-tools、Arch/Fedora では libsecret をインストールしてからキーリングのロックを解除し、再度サインインしてください。</string>
     <string name="auth_uri_handler_unavailable">VaboTham はサインイン用リンク ハンドラー（vabotham://）を登録できませんでした。Windows の設定で VaboTham の vabotham:// プロトコルを登録するか、アプリを再インストールしてから再度お試しください。</string>
     <string name="auth_session_not_started">ログインがタイムアウトしました。もう一度お試しください。</string>
     <string name="auth_invalid_callback">ログインを完了できませんでした。もう一度お試しください。</string>

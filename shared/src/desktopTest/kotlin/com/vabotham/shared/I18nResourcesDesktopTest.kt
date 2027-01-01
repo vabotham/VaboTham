@@ -46,10 +46,14 @@ class I18nResourcesDesktopTest {
         try {
             Locale.setDefault(Locale.US)
             val keyring = getString(Res.string.auth_keyring_unavailable)
-            assertTrue(!Regex("\\bsecret-tool\\b").containsMatchIn(keyring), "keyring copy must not mention the secret-tool binary")
-            assertTrue(!keyring.contains("Linux"), "keyring copy must be platform-neutral")
-            assertTrue(keyring.contains("libsecret-tools") && keyring.contains("libsecret"))
             assertTrue(keyring.contains("credential manager"))
+            assertTrue(!Regex("\\bsecret-tool\\b").containsMatchIn(keyring), "keyring copy must not mention the secret-tool binary")
+            for (linuxOnly in listOf("Linux", "Debian", "Ubuntu", "Arch", "Fedora", "libsecret")) {
+                assertTrue(!keyring.contains(linuxOnly, ignoreCase = true), "shared keyring copy must not mention '$linuxOnly'")
+            }
+            val linuxKeyring = getString(Res.string.auth_keyring_unavailable_linux)
+            assertTrue(linuxKeyring.contains("libsecret-tools") && linuxKeyring.contains("libsecret"))
+            assertTrue(linuxKeyring.contains("Debian/Ubuntu") && linuxKeyring.contains("Arch/Fedora"))
             assertTrue(getString(Res.string.auth_uri_handler_unavailable).contains("vabotham://"))
             assertEquals("VaboTham is already running", getString(Res.string.instance_unresponsive_title))
             assertTrue(getString(Res.string.instance_unresponsive_body).contains("not responding"))

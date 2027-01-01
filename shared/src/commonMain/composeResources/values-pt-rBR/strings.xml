@@ -443,7 +443,8 @@
     <string name="undo_label_delete_card">Excluir &quot;%1$s&quot;</string>
     <string name="auth_session_expired">Sessão expirada. Entre novamente.</string>
     <string name="auth_not_configured">O login não está configurado nesta versão do VaboTham.</string>
-    <string name="auth_keyring_unavailable">O chaveiro do sistema ou gerenciador de credenciais está ausente ou bloqueado. No Debian/Ubuntu instale libsecret-tools, ou no Arch/Fedora instale libsecret, depois desbloqueie-o e tente entrar novamente.</string>
+    <string name="auth_keyring_unavailable">O chaveiro do sistema ou gerenciador de credenciais está ausente ou bloqueado. Desbloqueie-o e tente entrar novamente.</string>
+    <string name="auth_keyring_unavailable_linux">O chaveiro do sistema está ausente ou bloqueado. No Debian/Ubuntu instale libsecret-tools, ou no Arch/Fedora instale libsecret, depois desbloqueie seu chaveiro e tente entrar novamente.</string>
     <string name="auth_uri_handler_unavailable">O VaboTham não conseguiu registrar o manipulador do link de login (vabotham://). Registre o protocolo vabotham:// para o VaboTham nas Configurações do Windows ou reinstale o aplicativo e tente novamente.</string>
     <string name="auth_session_not_started">Seu login expirou. Tente novamente.</string>
     <string name="auth_invalid_callback">Não foi possível concluir o login. Tente novamente.</string>

@@ -74,6 +74,7 @@ enum class UiMessageKey {
     AuthSessionExpired,
     AuthNotConfigured,
     AuthKeyringUnavailable,
+    AuthKeyringUnavailableLinux,
     AuthUriHandlerUnavailable,
     AuthSessionNotStarted,
     AuthInvalidCallback,

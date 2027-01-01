@@ -2,6 +2,7 @@ package com.vabotham.shared.platform
 
 import com.vabotham.shared.data.AuthState
 import com.vabotham.shared.state.UiArg
+import com.vabotham.shared.state.UiMessage
 import com.vabotham.shared.state.UiMessageKey
 import com.vabotham.shared.state.uiMessage
 import com.sun.net.httpserver.HttpServer
@@ -483,7 +484,7 @@ class DesktopClerkAuthTest {
             auth.beginSignIn()
             assertTrue(!opened, "Should not open browser when secret-tool is unavailable")
             assertEquals(AuthState.SignedOut, auth.state.value)
-            assertEquals(uiMessage(UiMessageKey.AuthKeyringUnavailable), auth.errorMessage.value)
+            assertEquals(keyringUnavailableUiMessage(), auth.errorMessage.value)
         } finally {
             stateDir.deleteRecursively()
         }
@@ -524,7 +525,7 @@ class DesktopClerkAuthTest {
             val res = auth.handleCallback("vabotham://auth/callback?code=abc&state=$state")
             assertTrue(res.isFailure)
             assertEquals(AuthState.SignedOut, auth.state.value)
-            assertEquals(uiMessage(UiMessageKey.AuthKeyringUnavailable), auth.errorMessage.value)
+            assertEquals(keyringUnavailableUiMessage(), auth.errorMessage.value)
         } finally {
             stateDir.deleteRecursively()
             server.stop(0)
@@ -580,7 +581,7 @@ class DesktopClerkAuthTest {
             val refreshed = auth.getToken(forceRefresh = true, staleToken = initialAccess)
             assertEquals(null, refreshed)
             assertEquals(AuthState.SignedOut, auth.state.value)
-            assertEquals(uiMessage(UiMessageKey.AuthKeyringUnavailable), auth.errorMessage.value)
+            assertEquals(keyringUnavailableUiMessage(), auth.errorMessage.value)
             assertEquals(null, store.value("access_token"))
             assertEquals(null, store.value("refresh_token"))
         } finally {
@@ -702,6 +703,13 @@ class DesktopClerkAuthTest {
         }
     }
 
+    private fun keyringUnavailableUiMessage(): UiMessage =
+        if (DesktopOs.detect() == DesktopOs.Linux) {
+            uiMessage(UiMessageKey.AuthKeyringUnavailableLinux)
+        } else {
+            uiMessage(UiMessageKey.AuthKeyringUnavailable)
+        }
+
     private fun SecretStore.value(key: String): String? =
         when (val result = read(key)) {
             is SecretReadResult.Found -> result.value
@@ -738,7 +746,7 @@ class DesktopClerkAuthTest {
             )
             auth.restoreSession()
             assertEquals(AuthState.SignedOut, auth.state.value)
-            assertEquals(uiMessage(UiMessageKey.AuthKeyringUnavailable), auth.errorMessage.value)
+            assertEquals(keyringUnavailableUiMessage(), auth.errorMessage.value)
             assertTrue(clearKeys.isEmpty(), "Unavailable/read error must not clear stored secrets")
             assertTrue(backing.read("access_token") is SecretReadResult.Found)
             assertTrue(backing.read("refresh_token") is SecretReadResult.Found)
@@ -778,7 +786,7 @@ class DesktopClerkAuthTest {
             auth.restoreSession()
             assertEquals(listOf("access_token", "refresh_token"), reads)
             assertTrue(clears.isEmpty())
-            assertEquals(uiMessage(UiMessageKey.AuthKeyringUnavailable), auth.errorMessage.value)
+            assertEquals(keyringUnavailableUiMessage(), auth.errorMessage.value)
         } finally {
             stateDir.deleteRecursively()
         }
