@@ -23,6 +23,7 @@ DOWNLOAD_PAGE = SITE / "download" / "index.html"
 APP_SHELL = ROOT / "app" / "webApp" / "src" / "wasmJsMain" / "resources" / "index.html"
 SOCIAL_IMAGE_URL = "https://vabotham.com/assets/brand/vabotham-social-preview-1280x640.png"
 SOCIAL_IMAGE_PATH = SITE / "assets" / "brand" / "vabotham-social-preview-1280x640.png"
+ROOT_SOCIAL_IMAGE_PATH = ROOT / "assets" / "brand" / "vabotham-social-preview-1280x640.png"
 EXPECTED_CANONICALS = {
     SITE / "index.html": "https://vabotham.com/",
     DOWNLOAD_PAGE: "https://vabotham.com/download",
@@ -296,8 +297,8 @@ def check_page_metadata(
         errors.append(f"meta description length {len(desc)} out of target range (50-165) in {label}")
     if not parser.meta.get("viewport"):
         errors.append(f"missing viewport meta in {label}")
-    if page_text.count('name="theme-color"') < 2 or 'media="(prefers-color-scheme: dark)"' not in page_text or 'media="(prefers-color-scheme: light)"' not in page_text:
-        errors.append(f"missing light/dark theme-color metas in {label}")
+    if not re.search(r'<meta\s+name="theme-color"\s+content="#0B0D12"\s+media="\(prefers-color-scheme: dark\)"', page_text) or not re.search(r'<meta\s+name="theme-color"\s+content="#F5F7FA"\s+media="\(prefers-color-scheme: light\)"', page_text):
+        errors.append(f"missing or invalid light/dark theme-color metas in {label}")
     if 'rel="apple-touch-icon"' not in page_text:
         errors.append(f"missing apple-touch-icon link in {label}")
     if require_manifest and 'rel="manifest"' not in page_text:
@@ -333,8 +334,31 @@ def check_page_metadata(
         errors.append(f"twitter:card must be 'summary_large_image' in {label}")
 
 
+def png_dimensions(path: Path) -> tuple[int, int] | None:
+    data = path.read_bytes()[:24]
+    if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+
+
 def main() -> int:
     errors: list[str] = []
+    seen_titles: dict[str, str] = {}
+    seen_descriptions: dict[str, str] = {}
+
+    def record_unique_metadata(parser: PageParser, label: str) -> None:
+        title = parser.title.strip()
+        if title:
+            if title in seen_titles:
+                errors.append(f"duplicate page title in {label} and {seen_titles[title]}: {title!r}")
+            else:
+                seen_titles[title] = label
+        desc = parser.meta.get("description", "").strip()
+        if desc:
+            if desc in seen_descriptions:
+                errors.append(f"duplicate meta description in {label} and {seen_descriptions[desc]}")
+            else:
+                seen_descriptions[desc] = label
     pages: dict[Path, PageParser] = {}
     for page in EXPECTED_PAGES:
         if not page.is_file():
@@ -353,6 +377,7 @@ def main() -> int:
             errors,
             noindex=is_404,
         )
+        record_unique_metadata(parser, str(page.relative_to(ROOT)))
         if parser.inline_scripts:
             errors.append(f"inline script violates CSP in {page.relative_to(ROOT)}: {parser.inline_scripts}")
         if parser.inline_styles:
@@ -365,6 +390,14 @@ def main() -> int:
             errors.append(f"route {route} does not resolve to {expected.relative_to(ROOT)}")
     if not SOCIAL_IMAGE_PATH.is_file():
         errors.append(f"missing social preview image: {SOCIAL_IMAGE_PATH.relative_to(ROOT)}")
+    else:
+        dims = png_dimensions(SOCIAL_IMAGE_PATH)
+        if dims != (1280, 640):
+            errors.append(f"social preview image must be 1280x640 PNG, got {dims}")
+        if not ROOT_SOCIAL_IMAGE_PATH.is_file():
+            errors.append(f"missing root social preview asset: {ROOT_SOCIAL_IMAGE_PATH.relative_to(ROOT)}")
+        elif SOCIAL_IMAGE_PATH.read_bytes() != ROOT_SOCIAL_IMAGE_PATH.read_bytes():
+            errors.append("web/site social preview image must match root brand asset byte-for-byte")
 
     all_ids = {page: parser.ids for page, parser in pages.items()}
     for page, parser in pages.items():
@@ -584,6 +617,7 @@ def main() -> int:
             errors,
             require_manifest=False,
         )
+        record_unique_metadata(app_parser, str(APP_SHELL.relative_to(ROOT)))
         header_match = re.search(r'<header id="vabotham-public-header".*?</header>', app_shell_text, re.S)
         footer_match = re.search(r'<footer id="vabotham-public-footer".*?</footer>', app_shell_text, re.S)
         if header_match is None:
