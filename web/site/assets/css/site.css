@@ -1909,6 +1909,7 @@ html.js-ready .vt-reveal.is-visible {
 
 /* Download page */
 .download-page { background: var(--bg); }
+.download-page main { flex: 1 0 auto; }
 .dl-container { width: min(1120px, calc(100% - 40px)); margin-inline: auto; }
 .dl-hero { padding: 64px 0 30px; }
 .dl-hero h1 { margin: 0 0 12px; font-size: clamp(36px, 5vw, 56px); line-height: 1.05; letter-spacing: -0.045em; color: var(--text-primary); }
