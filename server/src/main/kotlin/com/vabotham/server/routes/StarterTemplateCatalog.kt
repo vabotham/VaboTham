@@ -53,7 +53,7 @@ object StarterTemplateCatalog {
             dailyRoutinesSamples = listOf(
                 StarterSample(0, "10-minute morning plan", "Check today's Agenda and pick one priority task."),
                 StarterSample(1, "Midday reset & water break", "Step away briefly, stretch, and update what's in progress."),
-                StarterSample(2, "Quick evening tidy-up", "Write down tomorrow's first task so your morning starts calm."),
+                StarterSample(2, "Quick evening tidy-up", "Write down tomorrow's first task so your morning starts smoothly."),
                 StarterSample(3, "Routine completed", "Set repeating reminders so daily habits stay effortless."),
             ),
             studyLearningSamples = listOf(
@@ -87,7 +87,7 @@ object StarterTemplateCatalog {
             dailyRoutinesSamples = listOf(
                 StarterSample(0, "Plan de 10 minutos por la mañana", "Revisa tu Agenda de hoy y elige una prioridad."),
                 StarterSample(1, "Pausa de agua y descanso", "Aléjate un momento, estírate y actualiza tu progreso."),
-                StarterSample(2, "Cierre rápido de la noche", "Anota la primera tarea de mañana para empezar con calma."),
+                StarterSample(2, "Cierre rápido de la noche", "Anota la primera tarea de mañana para empezar con buen pie."),
                 StarterSample(3, "Rutina completada", "Usa recordatorios repetitivos para mantener tus hábitos diarios."),
             ),
             studyLearningSamples = listOf(
@@ -121,7 +121,7 @@ object StarterTemplateCatalog {
             dailyRoutinesSamples = listOf(
                 StarterSample(0, "10 分钟晨间计划", "查看今天的日程，选出一项优先任务。"),
                 StarterSample(1, "午间喝水休息", "短暂起身活动一下，更新当前进展。"),
-                StarterSample(2, "晚间快速整理", "写下明天的第一项任务，让明天从容开始。"),
+                StarterSample(2, "晚间快速整理", "写下明天的第一项任务，让明天顺利开始。"),
                 StarterSample(3, "已完成日常习惯", "设置重复提醒，让好习惯自然坚持。"),
             ),
             studyLearningSamples = listOf(
@@ -155,7 +155,7 @@ object StarterTemplateCatalog {
             dailyRoutinesSamples = listOf(
                 StarterSample(0, "सुबह की 10 मिनट की योजना", "आज का एजेंडा देखें और एक प्रमुख कार्य चुनें।"),
                 StarterSample(1, "दोपहर का छोटा विराम और पानी", "थोड़ा टहलें, आराम करें और प्रगति अपडेट करें।"),
-                StarterSample(2, "शाम को त्वरित समेटना", "कल का पहला काम लिख लें ताकि सुबह शांत शुरू हो।"),
+                StarterSample(2, "शाम को त्वरित समेटना", "कल का पहला काम लिख लें ताकि सुबह अच्छी शुरुआत हो।"),
                 StarterSample(3, "दिनचर्या पूरी हुई", "रोज़ की आदतों के लिए दोहराए जाने वाले रिमाइंडर लगाएँ।"),
             ),
             studyLearningSamples = listOf(
@@ -178,7 +178,7 @@ object StarterTemplateCatalog {
             classicSamples = listOf(
                 StarterSample(0, "🚀 Bienvenue ! Glissez-moi vers En cours", "Glissez les tâches entre les listes ou ouvrez une tâche pour modifier les notes, les étiquettes ou les rappels."),
                 StarterSample(0, "Ajoutez une liste de contrôle et une échéance", "Découpez les tâches en petites étapes et ajoutez un rappel pour ne rien oublier."),
-                StarterSample(1, "Concentrez-vous sur une tâche à la fois", "Définissez une limite de tâches dans les options de la liste pour garder un rythme calme."),
+                StarterSample(1, "Concentrez-vous sur une tâche à la fois", "Définissez une limite de tâches dans les options de la liste pour garder un rythme régulier."),
                 StarterSample(2, "Déplacez ici les tâches terminées", "Les tâches d’une liste Terminé affichent automatiquement une coche verte."),
             ),
             weeklyPlannerSamples = listOf(
@@ -189,7 +189,7 @@ object StarterTemplateCatalog {
             dailyRoutinesSamples = listOf(
                 StarterSample(0, "Plan du matin (10 min)", "Consultez votre Agenda du jour et choisissez une priorité."),
                 StarterSample(1, "Pause de midi et hydratation", "Faites une courte pause et mettez à jour votre avancement."),
-                StarterSample(2, "Bilan rapide du soir", "Notez la première tâche de demain pour commencer sereinement."),
+                StarterSample(2, "Bilan rapide du soir", "Notez la première tâche de demain pour commencer du bon pied."),
                 StarterSample(3, "Routine terminée", "Ajoutez des rappels récurrents pour garder vos habitudes sans effort."),
             ),
             studyLearningSamples = listOf(
@@ -212,7 +212,7 @@ object StarterTemplateCatalog {
             classicSamples = listOf(
                 StarterSample(0, "🚀 Boas-vindas! Arraste-me para Em andamento", "Arraste tarefas entre listas ou abra qualquer tarefa para editar notas, etiquetas ou lembretes."),
                 StarterSample(0, "Adicione uma lista de verificação e um prazo", "Divida as tarefas em pequenos passos e defina um lembrete para nada escapar."),
-                StarterSample(1, "Foque em uma tarefa por vez", "Defina um limite de tarefas nas opções da lista para manter o dia tranquilo."),
+                StarterSample(1, "Foque em uma tarefa por vez", "Defina um limite de tarefas nas opções da lista para manter o dia organizado."),
                 StarterSample(2, "Mova as tarefas concluídas para cá", "Tarefas em uma lista Concluído exibem automaticamente um visto verde."),
             ),
             weeklyPlannerSamples = listOf(
@@ -223,7 +223,7 @@ object StarterTemplateCatalog {
             dailyRoutinesSamples = listOf(
                 StarterSample(0, "Planejamento matinal de 10 min", "Veja sua Agenda de hoje e escolha uma prioridade."),
                 StarterSample(1, "Pausa do meio-dia e água", "Afaste-se um pouco, alongue-se e atualize o andamento."),
-                StarterSample(2, "Organização rápida à noite", "Anote a primeira tarefa de amanhã para começar com calma."),
+                StarterSample(2, "Organização rápida à noite", "Anote a primeira tarefa de amanhã para começar bem o dia."),
                 StarterSample(3, "Rotina concluída", "Configure lembretes repetitivos para manter seus hábitos no dia a dia."),
             ),
             studyLearningSamples = listOf(
@@ -257,7 +257,7 @@ object StarterTemplateCatalog {
             dailyRoutinesSamples = listOf(
                 StarterSample(0, "วางแผนตอนเช้า 10 นาที", "ดูแผนวันนี้และเลือกงานสำคัญ 1 อย่าง"),
                 StarterSample(1, "พักดื่มน้ำช่วงกลางวัน", "ลุกพักสั้น ๆ ยืดเหยียด และอัปเดตงานที่ทำอยู่"),
-                StarterSample(2, "สรุปงานสั้น ๆ ตอนเย็น", "จดงานแรกของพรุ่งนี้เพื่อให้เริ่มต้นเช้าได้อย่างสบายใจ"),
+                StarterSample(2, "สรุปงานสั้น ๆ ตอนเย็น", "จดงานแรกของพรุ่งนี้เพื่อให้เริ่มต้นเช้าได้อย่างราบรื่น"),
                 StarterSample(3, "ทำกิจวัตรเสร็จแล้ว", "ตั้งการเตือนซ้ำเพื่อรักษานิสัยประจำวันได้ง่ายขึ้น"),
             ),
             studyLearningSamples = listOf(
@@ -291,7 +291,7 @@ object StarterTemplateCatalog {
             dailyRoutinesSamples = listOf(
                 StarterSample(0, "সকালের ১০ মিনিটের পরিকল্পনা", "আজকের সূচি দেখুন এবং একটি প্রধান কাজ বেছে নিন।"),
                 StarterSample(1, "দুপুরে একটু বিরতি ও পানি", "অল্প বিরতি নিন এবং কাজের অগ্রগতি আপডেট করুন।"),
-                StarterSample(2, "সন্ধ্যায় সংক্ষিপ্ত গোছানো", "আগামীকালের প্রথম কাজটি লিখে রাখুন যাতে সকালটা শান্ত হয়।"),
+                StarterSample(2, "সন্ধ্যায় সংক্ষিপ্ত গোছানো", "আগামীকালের প্রথম কাজটি লিখে রাখুন যাতে সকালটা ভালোভাবে শুরু হয়।"),
                 StarterSample(3, "রুটিন সম্পন্ন", "দৈনন্দিন অভ্যাস ধরে রাখতে পুনরাবৃত্ত রিমাইন্ডার ব্যবহার করুন।"),
             ),
             studyLearningSamples = listOf(
@@ -325,7 +325,7 @@ object StarterTemplateCatalog {
             dailyRoutinesSamples = listOf(
                 StarterSample(0, "朝の10分プランニング", "今日の予定を確認し、優先タスクを1つ決めます。"),
                 StarterSample(1, "昼のリフレッシュと水分補給", "少し休んで進捗を更新しましょう。"),
-                StarterSample(2, "夜のちょっとした整理", "明日の最初のタスクをメモして、穏やかな朝を迎えましょう。"),
+                StarterSample(2, "夜のちょっとした整理", "明日の最初のタスクをメモして、朝をスムーズに始めましょう。"),
                 StarterSample(3, "ルーティン完了", "繰り返しリマインダーで毎日の習慣を続けやすくなります。"),
             ),
             studyLearningSamples = listOf(

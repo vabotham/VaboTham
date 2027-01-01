@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Boards · Reminders · Focus</strong><br />
-  Calm task boards, repeating reminders, and a focus timer across Web, Windows, Linux, and Android.
+  Simple task boards, repeating reminders, and a focus timer across Web, Windows, Linux, and Android.
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://vabotham.com/">
-    <img src="web/site/assets/img/vabotham-desktop-board.webp" alt="VaboTham desktop board with To Do, In Progress, and Done lists" width="900" />
+    <img src="web/site/assets/img/vabotham-desktop-board-dark.webp" alt="VaboTham desktop board with To Do, In Progress, and Done lists" width="900" />
   </a>
 </p>
 
@@ -53,7 +53,7 @@ VaboTham is an open-source, privacy-first personal task organizer for planning b
 - **Boards, Lists & Tasks:** Customizable board colors and subtle backgrounds, collapsible lists, list task limits, Done-list completion flow, tag filtering, checklists, and Markdown notes with live preview.
 - **Trello Import, Duplicate & Templates:** Import existing Trello `.json` boards or start from localized board templates (*Simple board*, *Weekly planner*, *Daily routines*, *Study & learning*, *Weekly review*), save tasks as reusable templates, and duplicate a task with the details you want (description, tags, checklist).
 - **Agenda & Reminders:** Cross-board Overdue / Today / Upcoming Agenda view plus Google Keep–style one-time and repeating reminders (`Daily`, `Weekly`, `Monthly`, `Yearly`) with native Android alarms and Windows/Linux desktop notifications.
-- **Focus Timer & Insights:** Calm countdown timer with offline queueing and crash recovery, daily stacked breakdown chart, top-10 time-by-task summary, session history with 1-click repeat, and an unfiltered 12-month activity heatmap.
+- **Focus Timer & Insights:** Distraction-free countdown timer with offline queueing and crash recovery, daily stacked breakdown chart, top-10 time-by-task summary, session history with 1-click repeat, and an unfiltered 12-month activity heatmap.
 - **Real-Time Multi-Device Sync:** Live server-sent events (SSE) with delta sync, compensating Undo/Redo, and per-user offline read-only cache.
 - **9 Languages:** English, Español, 简体中文, हिन्दी, Français, Português (Brasil), ไทย, বাংলা, and 日本語.
 - **Privacy-First:** No ads, no tracking cookies, and crash reports are opt-in and off by default.

@@ -1555,7 +1555,7 @@ html.js-ready .vt-reveal.is-visible {
 .platform-badge .platform-os:hover::after, .platform-badge .platform-os:focus::after, .platform-badge .platform-os:focus-visible::after { opacity: 1; transform: translateX(-50%) translateY(0); }
 
 /* Full-View Alternating Editorial Spotlight Sections */
-.calm-container {
+.site-container {
   width: min(1100px, calc(100% - 40px));
   margin-inline: auto;
 }
@@ -1581,7 +1581,7 @@ html.js-ready .vt-reveal.is-visible {
     radial-gradient(ellipse 60% 70% at 24% 50%, rgba(16, 185, 129, 0.08), transparent 72%),
     var(--surface);
 }
-.calm-heading {
+.site-heading {
   max-width: 680px;
   margin: 0 auto 52px;
   text-align: center;
@@ -1595,7 +1595,7 @@ html.js-ready .vt-reveal.is-visible {
   text-transform: uppercase;
   color: var(--accent-text);
 }
-.calm-heading h2 {
+.site-heading h2 {
   margin: 0 0 12px;
   font-size: clamp(28px, 3.4vw, 40px);
   line-height: 1.15;
@@ -1603,7 +1603,7 @@ html.js-ready .vt-reveal.is-visible {
   letter-spacing: -0.025em;
   color: var(--text-primary);
 }
-.calm-heading p {
+.site-heading p {
   margin: 0;
   font-size: 17px;
   line-height: 1.6;
@@ -1708,12 +1708,12 @@ html.js-ready .vt-reveal.is-visible {
 }
 
 /* Feature Bento Grid */
-.calm-section {
+.features-section {
   padding: 84px 0 88px;
   border-top: 1px solid var(--border-subtle);
   background: var(--surface);
 }
-.public-features .calm-heading {
+.public-features .site-heading {
   margin-bottom: 44px;
 }
 .bento-grid {
@@ -1736,16 +1736,16 @@ html.js-ready .vt-reveal.is-visible {
   border-color: rgba(99, 102, 241, 0.42);
   box-shadow: 0 18px 40px -18px rgba(79, 70, 229, 0.26);
 }
-.calm-icon {
+.feature-icon {
   width: 40px;
   height: 40px;
   border-radius: 12px;
   transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.bento-tile:hover .calm-icon {
+.bento-tile:hover .feature-icon {
   transform: scale(1.08);
 }
-.calm-icon svg {
+.feature-icon svg {
   width: 20px;
   height: 20px;
 }
@@ -1776,7 +1776,7 @@ html.js-ready .vt-reveal.is-visible {
 }
 
 /* Closing Banner */
-.calm-closing {
+.closing-section {
   padding: 76px 0 84px;
   border-top: 1px solid var(--border-subtle);
   background:
@@ -1784,7 +1784,7 @@ html.js-ready .vt-reveal.is-visible {
     var(--bg);
   text-align: center;
 }
-.calm-closing h2 {
+.closing-section h2 {
   margin: 0 0 12px;
   font-size: clamp(26px, 3vw, 36px);
   line-height: 1.2;
@@ -1792,17 +1792,17 @@ html.js-ready .vt-reveal.is-visible {
   letter-spacing: -0.025em;
   color: var(--text-primary);
 }
-.calm-closing p {
+.closing-section p {
   margin: 0 0 26px;
   font-size: 16.5px;
   color: var(--text-secondary);
 }
-.calm-closing-cta {
+.closing-cta {
   min-width: 210px;
   box-shadow: 0 12px 28px -8px rgba(79, 70, 229, 0.44);
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
 }
-.calm-closing-cta:hover {
+.closing-cta:hover {
   transform: translateY(-2px);
   box-shadow: 0 16px 34px -8px rgba(79, 70, 229, 0.54);
 }
@@ -1844,7 +1844,7 @@ html.js-ready .vt-reveal.is-visible {
     width: 100%;
   }
   .spotlight-section,
-  .calm-section {
+  .features-section {
     padding: 56px 0;
   }
   .platform-strip-grid,
@@ -1871,10 +1871,10 @@ html.js-ready .vt-reveal.is-visible {
     padding: 20px;
     gap: 20px;
   }
-  .calm-heading {
+  .site-heading {
     margin-bottom: 32px;
   }
-  .calm-closing {
+  .closing-section {
     padding: 56px 0 60px;
   }
   .onboard-mobile-bar {

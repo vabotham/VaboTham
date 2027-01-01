@@ -17,7 +17,7 @@ Thank you for your interest in contributing! Please read the guidelines below be
 
 ## Scope & Review Policy
 
-VaboTham aims to stay calm, focused, and maintainable across Web, Android, and Windows & Linux Desktop. Opening an issue or pull request does not guarantee implementation or acceptance:
+VaboTham aims to stay focused, clear, and maintainable across Web, Android, and Windows & Linux Desktop. Opening an issue or pull request does not guarantee implementation or acceptance:
 
 - **Discuss larger changes first:** Before working on a new feature, UI redesign, or API/schema change, open an issue or start a thread in [GitHub Discussions (Ideas)](https://github.com/vabotham/VaboTham/discussions/categories/ideas) to confirm it fits VaboTham's scope and design direction.
 - **Small fixes welcome directly:** Clear bug fixes, documentation updates, and translation fixes can go straight to a PR.

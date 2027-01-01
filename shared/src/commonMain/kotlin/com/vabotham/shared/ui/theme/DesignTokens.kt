@@ -39,21 +39,21 @@ object KntSizes {
     val compactButton = 30.dp
 }
 
-/** Calm motion tokens shared by desktop, mobile and web. */
+/** Shared motion tokens for desktop, mobile, and web. */
 object KntMotion {
-    const val calmMs = 170
+    const val quickMs = 170
     const val modalMs = 170
     const val drawerMs = 180
 
-    val calmEasing: Easing = FastOutSlowInEasing
+    val quickEasing: Easing = FastOutSlowInEasing
     val drawerEasing: Easing = CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)
 
-    fun durationMs(durationMs: Int = calmMs, reducedMotion: Boolean = false): Int =
+    fun durationMs(durationMs: Int = quickMs, reducedMotion: Boolean = false): Int =
         if (reducedMotion) 0 else durationMs
 
     fun <T> tweenSpec(
-        durationMs: Int = calmMs,
-        easing: Easing = calmEasing,
+        durationMs: Int = quickMs,
+        easing: Easing = quickEasing,
         reducedMotion: Boolean = false,
     ): TweenSpec<T> = tween(
         durationMillis = durationMs(durationMs, reducedMotion),

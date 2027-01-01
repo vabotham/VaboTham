@@ -124,7 +124,7 @@ private fun DesktopOnboardingSplit(
 ) {
     val c = KntTheme.colors
     Row(modifier = Modifier.fillMaxSize().background(c.bg)) {
-        // Left: calm branded hero canvas (scroll attached to full pane for seamless wheel scroll)
+        // Left: branded hero canvas (scroll attached to full pane for seamless wheel scroll)
         val heroScrollState = rememberScrollState()
         Box(
             modifier = Modifier
@@ -414,7 +414,7 @@ private fun Modifier.heroBackdrop(): Modifier = this
             radius = maxOf(size.width, size.height) * 0.50f,
             center = Offset(size.width * 0.88f, size.height * 0.88f),
         )
-        // Calm low-opacity dot grid
+        // Low-opacity dot grid
         val step = 28.dp.toPx()
         var y = step / 2f
         while (y < size.height) {

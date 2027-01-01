@@ -406,7 +406,7 @@ fun FocusSessionView(
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(stringResource(Res.string.focus_nav_session), color = c.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text(stringResource(Res.string.ui_one_task_one_calm_space), color = c.textSecondary, fontSize = 13.sp)
+                        Text(stringResource(Res.string.ui_one_task_at_a_time), color = c.textSecondary, fontSize = 13.sp)
                     }
                     if (focus.state != FocusState.Idle && onTogglePanel != null && panelCollapsed != null) {
                         TextButton(onClick = onTogglePanel) {

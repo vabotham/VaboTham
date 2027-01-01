@@ -289,7 +289,7 @@
     <string name="ui_offline_read_only">ออฟไลน์ · อ่านอย่างเดียว</string>
     <string name="ui_offline_retrying">ออฟไลน์ · กำลังลองใหม่</string>
     <string name="ui_ok">ตกลง</string>
-    <string name="ui_one_task_one_calm_space">งานเดียว พื้นที่สงบเดียว</string>
+    <string name="ui_one_task_at_a_time">ทีละงาน</string>
     <string name="ui_open_focus_timer">เปิดตัวจับเวลาโฟกัส</string>
     <string name="ui_open_sign_in_browser_again">เปิดหน้าลงชื่อเข้าใช้อีกครั้ง</string>
     <string name="ui_open_timer">เปิดตัวจับเวลา</string>

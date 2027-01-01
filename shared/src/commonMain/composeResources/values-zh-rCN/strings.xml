@@ -289,7 +289,7 @@
     <string name="ui_offline_read_only">离线 · 只读</string>
     <string name="ui_offline_retrying">离线 · 正在重试</string>
     <string name="ui_ok">确定</string>
-    <string name="ui_one_task_one_calm_space">一次专注一件事，留一份从容。</string>
+    <string name="ui_one_task_at_a_time">一次专注一件事。</string>
     <string name="ui_open_focus_timer">打开专注计时器</string>
     <string name="ui_open_sign_in_browser_again">重新打开登录页面</string>
     <string name="ui_open_timer">打开计时器</string>
