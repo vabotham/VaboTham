@@ -9,6 +9,8 @@ import java.io.File
 /**
  * User-data cleanup mode for Windows uninstall/upgrade. Removes Credential Manager entries,
  * %APPDATA%/%LOCALAPPDATA% VaboTham data, and the per-user vabotham:// protocol registration.
+ * When run from the cleanup entry point, the empty single-instance lock file is retained to avoid
+ * an unlink race with a concurrent primary launch.
  */
 internal object WindowsDesktopCleanup {
     const val ARG = "--cleanup-user-data"
@@ -47,8 +49,9 @@ internal object WindowsDesktopCleanup {
 
     private fun deleteContentsExcept(dir: File, keep: File): Boolean {
         if (!dir.exists()) return true
+        val children = dir.listFiles() ?: return false
         var ok = true
-        dir.listFiles()?.forEach { child ->
+        for (child in children) {
             if (child.absoluteFile != keep.absoluteFile && !deleteRecursively(child)) ok = false
         }
         return ok

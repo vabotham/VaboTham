@@ -87,7 +87,7 @@ Windows Credential Manager entries, `%APPDATA%\VaboTham`, `%LOCALAPPDATA%\VaboTh
 & "<installed-path>\VaboTham.exe" --cleanup-user-data
 ```
 
-The cleanup mode removes the three `vabotham:*` Credential Manager targets (with retry), deletes `%APPDATA%\VaboTham` and `%LOCALAPPDATA%\VaboTham` (config/prefs, cache/logs/diagnostics, PKCE pending state, single-instance state), and deletes `HKCU\Software\Classes\vabotham`. It exits non-zero if any cleanup step fails.
+The cleanup mode removes the three `vabotham:*` Credential Manager targets (with retry), deletes `%APPDATA%\VaboTham` and user data under `%LOCALAPPDATA%\VaboTham` (cache/logs/diagnostics, PKCE pending state, single-instance state), and deletes `HKCU\Software\Classes\vabotham`. It retains only the empty `%LOCALAPPDATA%\VaboTham\single-instance.lock` file so a concurrent primary launch can never end up with an unlinked lock file. It exits non-zero if any cleanup step fails.
 
 ## Manual Install / Uninstall Smoke
 
@@ -97,7 +97,7 @@ On a Windows 11 x64 machine or VM, verify before a public release:
 2. Sign in through Clerk in the system browser and confirm the `vabotham://auth/callback` deep link returns to the running instance.
 3. Check tray/close-to-tray behavior, notifications, all nine languages/fonts, file import/export dialogs, and upgrade behavior.
 4. Confirm installed resources include `LICENSE`, `NOTICE`, `OFL-1.1.txt`, `UNICODE-3.0.txt`, and `runtime/legal` notices.
-5. Sign out, verify the Credential Manager entries are removed on sign-out, then test `--cleanup-user-data` before uninstall and verify `vabotham:*` credentials, `%APPDATA%\VaboTham`, `%LOCALAPPDATA%\VaboTham`, and `HKCU\Software\Classes\vabotham` are gone; verify uninstall removes installed files.
+5. Sign out, verify the Credential Manager entries are removed on sign-out, then test `--cleanup-user-data` before uninstall and verify `vabotham:*` credentials, `%APPDATA%\VaboTham`, `%LOCALAPPDATA%\VaboTham` (only the empty `single-instance.lock` may remain), and `HKCU\Software\Classes\vabotham` are gone; verify uninstall removes installed files.
 
 ## Current Distribution Status
 

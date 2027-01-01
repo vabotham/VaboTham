@@ -48,7 +48,7 @@ Release files: `vabotham-<version>-windows-x86_64.msi`, `vabotham-<version>-wind
 
 Packaging details: [Windows packaging guide](packaging/windows/README.md) · [Linux packaging guide](packaging/linux/README.md) · [Arch PKGBUILD](packaging/arch/PKGBUILD).
 
-**Windows uninstall cleanup:** The Windows installer/uninstaller manages installed program files only. Before uninstalling, quit VaboTham and run the installed `VaboTham.exe --cleanup-user-data` to remove Windows Credential Manager entries (`vabotham:*`), `%APPDATA%\VaboTham`, `%LOCALAPPDATA%\VaboTham` (cache/logs/diagnostics), and the per-user `vabotham://` protocol registration.
+**Windows uninstall cleanup:** The Windows installer/uninstaller manages installed program files only. Before uninstalling, quit VaboTham and run the installed `VaboTham.exe --cleanup-user-data` to remove Windows Credential Manager entries (`vabotham:*`), `%APPDATA%\VaboTham`, user data under `%LOCALAPPDATA%\VaboTham` (cache/logs/diagnostics; retaining only the empty `single-instance.lock` file to avoid a concurrent-launch race), and the per-user `vabotham://` protocol registration.
 
 ### Verifying Downloads
 

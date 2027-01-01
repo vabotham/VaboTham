@@ -458,7 +458,8 @@ class SingleInstance(
     }
 
     /**
-     * Runs [block] while holding the Windows primary lock and releases the probe lock file afterwards.
+     * Runs [block] while holding the Windows primary lock. The lock file is intentionally left in
+     * place after release so a concurrent primary can reuse the same inode safely.
      * Returns null if another primary holds the lock.
      */
     fun <T> withPrimaryLock(block: () -> T): T? {
@@ -468,10 +469,6 @@ class SingleInstance(
             block()
         } finally {
             releaseWindowsLock()
-            try { Files.deleteIfExists(windowsLockFile.toPath()) } catch (_: Exception) {}
-            try {
-                if (paths.runtimeDir.listFiles()?.isEmpty() == true) paths.runtimeDir.delete()
-            } catch (_: Exception) {}
         }
     }
 

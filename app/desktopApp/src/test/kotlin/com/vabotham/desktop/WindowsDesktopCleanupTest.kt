@@ -86,7 +86,35 @@ class WindowsDesktopCleanupTest {
     }
 
     @Test
-    fun cleanupUnderPrimaryLockPreservesLockThenRemovesIt() {
+    fun cleanupFailsWhenPreservedCacheDirectoryCannotBeListed() {
+        val root = Files.createTempDirectory("vabotham-win-cleanup-unlistable").toFile()
+        val env = mapOf(
+            "APPDATA" to File(root, "Roaming").apply { mkdirs() }.absolutePath,
+            "LOCALAPPDATA" to File(root, "Local").apply { mkdirs() }.absolutePath,
+        )
+        val paths = DesktopPaths(DesktopOs.Windows, env)
+        val (store, _) = fakeStore()
+        val runner: (List<String>) -> WindowsDesktopIntegration.CommandResult = {
+            WindowsDesktopIntegration.CommandResult(0, "")
+        }
+        try {
+            paths.cacheRootDir.writeText("not a directory")
+            assertFalse(
+                WindowsDesktopCleanup.cleanup(
+                    env = env,
+                    userHome = root.absolutePath,
+                    secretStore = store,
+                    commandRunner = runner,
+                    preserveLockFile = true,
+                ),
+            )
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun cleanupUnderPrimaryLockLeavesLockFileForNextPrimary() {
         val root = Files.createTempDirectory("vabotham-win-cleanup-lock").toFile()
         val env = mapOf(
             "APPDATA" to File(root, "Roaming").apply { mkdirs() }.absolutePath,
@@ -111,7 +139,12 @@ class WindowsDesktopCleanupTest {
                 )
             }
             assertEquals(true, result)
-            assertFalse(paths.cacheRootDir.exists(), "lock file and empty runtime dir should be removed after cleanup")
+            assertTrue(paths.singleInstanceLockFile.isFile, "lock file should remain for the next primary")
+            assertEquals(
+                setOf("single-instance.lock"),
+                paths.cacheRootDir.listFiles()?.map { it.name }?.toSet(),
+                "cleanup should remove all cache data while retaining only the lock file",
+            )
             assertFalse(paths.configDir.exists())
         } finally {
             root.deleteRecursively()
