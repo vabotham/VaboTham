@@ -443,7 +443,9 @@
     <string name="undo_label_delete_card">Delete &quot;%1$s&quot;</string>
     <string name="auth_session_expired">Session expired. Please sign in again.</string>
     <string name="auth_not_configured">Sign-in isn't set up in this version of VaboTham.</string>
-    <string name="auth_keyring_unavailable">Desktop keyring helper (secret-tool) is missing or locked. Install libsecret-tools (Debian/Ubuntu) or libsecret (Arch/Fedora) and unlock your keyring to sign in.</string>
+    <string name="auth_keyring_unavailable">Your system keyring or credential manager is missing or locked. Unlock it and try signing in again.</string>
+    <string name="auth_keyring_unavailable_linux">Your system keyring is missing or locked. On Debian/Ubuntu install libsecret-tools, or on Arch/Fedora install libsecret, then unlock your keyring and try signing in again.</string>
+    <string name="auth_uri_handler_unavailable">VaboTham could not register the sign-in link handler (vabotham://). Register the vabotham:// protocol for VaboTham in Windows Settings or reinstall the app, then try again.</string>
     <string name="auth_session_not_started">Your sign-in timed out. Please try again.</string>
     <string name="auth_invalid_callback">We couldn't finish signing you in. Please try again.</string>
     <string name="auth_state_mismatch">We couldn't verify your sign-in. Please start over.</string>
@@ -605,6 +607,8 @@
     <string name="ui_choose_color_background">Choose color and background</string>
     <string name="ui_choose_emoji">Choose emoji</string>
     <string name="ui_use_color_dot">Use color dot</string>
+    <string name="instance_unresponsive_title">VaboTham is already running</string>
+    <string name="instance_unresponsive_body">VaboTham is already running but not responding. Close the existing VaboTham process and try again.</string>
     <string name="tray_show">Show VaboTham</string>
     <string name="tray_agenda">Agenda</string>
     <string name="tray_agenda_count">Agenda (%1$d)</string>

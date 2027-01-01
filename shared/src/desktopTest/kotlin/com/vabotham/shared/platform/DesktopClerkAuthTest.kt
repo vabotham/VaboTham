@@ -2,6 +2,7 @@ package com.vabotham.shared.platform
 
 import com.vabotham.shared.data.AuthState
 import com.vabotham.shared.state.UiArg
+import com.vabotham.shared.state.UiMessage
 import com.vabotham.shared.state.UiMessageKey
 import com.vabotham.shared.state.uiMessage
 import com.sun.net.httpserver.HttpServer
@@ -82,13 +83,13 @@ class DesktopClerkAuthTest {
             assertTrue(state is AuthState.SignedIn)
             assertEquals("user_1", state.userId)
             assertEquals("user@example.test", state.email)
-            assertEquals(access, store.lookup("access_token"))
-            assertEquals("refresh-1", store.lookup("refresh_token"))
+            assertEquals(access, store.value("access_token"))
+            assertEquals("refresh-1", store.value("refresh_token"))
 
             auth.signOut()
             assertEquals(AuthState.SignedOut, auth.state.value)
-            assertEquals(null, store.lookup("access_token"))
-            assertEquals(null, store.lookup("refresh_token"))
+            assertEquals(null, store.value("access_token"))
+            assertEquals(null, store.value("refresh_token"))
 
             // Cold-start callback: new process instance with no in-memory pending flow.
             var secondOpened: String? = null
@@ -141,8 +142,8 @@ class DesktopClerkAuthTest {
             )
             auth.restoreSession()
             assertEquals(AuthState.SignedOut, auth.state.value)
-            assertEquals(null, store.lookup("access_token"))
-            assertEquals(null, store.lookup("refresh_token"))
+            assertEquals(null, store.value("access_token"))
+            assertEquals(null, store.value("refresh_token"))
             assertEquals(uiMessage(UiMessageKey.AuthSessionExpired), auth.errorMessage.value)
         } finally {
             stateDir.deleteRecursively()
@@ -220,13 +221,13 @@ class DesktopClerkAuthTest {
             val ok = auth.handleCallback("vabotham://auth/callback?code=abc&state=$state")
             assertTrue(ok.isSuccess, ok.exceptionOrNull()?.message)
             assertTrue(auth.state.value is AuthState.SignedIn)
-            assertEquals(expired, store.lookup("access_token"))
+            assertEquals(expired, store.value("access_token"))
 
             val token = auth.getToken(forceRefresh = false)
             assertEquals(null, token)
             assertEquals(AuthState.SignedOut, auth.state.value)
-            assertEquals(null, store.lookup("access_token"))
-            assertEquals(null, store.lookup("refresh_token"))
+            assertEquals(null, store.value("access_token"))
+            assertEquals(null, store.value("refresh_token"))
             assertEquals(uiMessage(UiMessageKey.AuthSessionExpired), auth.errorMessage.value)
         } finally {
             stateDir.deleteRecursively()
@@ -252,8 +253,8 @@ class DesktopClerkAuthTest {
             )
             auth.restoreSession()
             assertEquals(AuthState.SignedOut, auth.state.value)
-            assertEquals(null, store.lookup("access_token"))
-            assertEquals(null, store.lookup("refresh_token"))
+            assertEquals(null, store.value("access_token"))
+            assertEquals(null, store.value("refresh_token"))
             assertEquals(uiMessage(UiMessageKey.AuthSessionExpired), auth.errorMessage.value)
         } finally {
             stateDir.deleteRecursively()
@@ -333,8 +334,8 @@ class DesktopClerkAuthTest {
             val second = auth.handleCallback("vabotham://auth/callback?code=abc&state=$secondState")
             assertTrue(second.isFailure)
             assertEquals(uiMessage(UiMessageKey.AuthInvalidTokenResponse), auth.errorMessage.value)
-            assertEquals(null, store.lookup("access_token"))
-            assertEquals(null, store.lookup("refresh_token"))
+            assertEquals(null, store.value("access_token"))
+            assertEquals(null, store.value("refresh_token"))
         } finally {
             stateDir.deleteRecursively()
             server.stop(0)
@@ -374,7 +375,7 @@ class DesktopClerkAuthTest {
             val ok = auth.handleCallback("vabotham://auth/callback?code=abc&state=$state")
             assertTrue(ok.isSuccess, ok.exceptionOrNull()?.message)
             assertEquals("id-token@example.test", (auth.state.value as AuthState.SignedIn).email)
-            assertEquals("id-token@example.test", store.lookup("user_email"))
+            assertEquals("id-token@example.test", store.value("user_email"))
 
             val restored = DesktopClerkAuth(
                 config = config,
@@ -386,7 +387,7 @@ class DesktopClerkAuthTest {
             assertEquals("id-token@example.test", (restored.state.value as AuthState.SignedIn).email)
 
             restored.signOut()
-            assertEquals(null, store.lookup("user_email"))
+            assertEquals(null, store.value("user_email"))
         } finally {
             stateDir.deleteRecursively()
             server.stop(0)
@@ -437,7 +438,7 @@ class DesktopClerkAuthTest {
             val ok = auth.handleCallback("vabotham://auth/callback?code=abc&state=$state")
             assertTrue(ok.isSuccess, ok.exceptionOrNull()?.message)
             assertEquals("userinfo@example.test", (auth.state.value as AuthState.SignedIn).email)
-            assertEquals("userinfo@example.test", store.lookup("user_email"))
+            assertEquals("userinfo@example.test", store.value("user_email"))
             assertEquals(1, userInfoCalls)
 
             // Legacy keyring session (token stored before email persistence existed).
@@ -451,7 +452,7 @@ class DesktopClerkAuthTest {
             )
             restored.restoreSession()
             assertEquals("userinfo@example.test", (restored.state.value as AuthState.SignedIn).email)
-            assertEquals("userinfo@example.test", legacyStore.lookup("user_email"))
+            assertEquals("userinfo@example.test", legacyStore.value("user_email"))
             assertEquals(2, userInfoCalls)
         } finally {
             stateDir.deleteRecursively()
@@ -465,7 +466,7 @@ class DesktopClerkAuthTest {
         val unavailableStore = object : SecretStore {
             override fun isAvailable(): Boolean = false
             override fun store(key: String, value: String): Boolean = false
-            override fun lookup(key: String): String? = null
+            override fun read(key: String): SecretReadResult = SecretReadResult.Unavailable
             override fun clear(key: String): Boolean = false
         }
         val stateDir = java.nio.file.Files.createTempDirectory("vabotham-auth-nokeyring").toFile()
@@ -483,7 +484,7 @@ class DesktopClerkAuthTest {
             auth.beginSignIn()
             assertTrue(!opened, "Should not open browser when secret-tool is unavailable")
             assertEquals(AuthState.SignedOut, auth.state.value)
-            assertEquals(uiMessage(UiMessageKey.AuthKeyringUnavailable), auth.errorMessage.value)
+            assertEquals(keyringUnavailableUiMessage(), auth.errorMessage.value)
         } finally {
             stateDir.deleteRecursively()
         }
@@ -506,7 +507,7 @@ class DesktopClerkAuthTest {
             val failingStore = object : SecretStore {
                 override fun isAvailable(): Boolean = true
                 override fun store(key: String, value: String): Boolean = false
-                override fun lookup(key: String): String? = null
+                override fun read(key: String): SecretReadResult = SecretReadResult.Missing
                 override fun clear(key: String): Boolean = true
             }
             val auth = DesktopClerkAuth(
@@ -524,7 +525,7 @@ class DesktopClerkAuthTest {
             val res = auth.handleCallback("vabotham://auth/callback?code=abc&state=$state")
             assertTrue(res.isFailure)
             assertEquals(AuthState.SignedOut, auth.state.value)
-            assertEquals(uiMessage(UiMessageKey.AuthKeyringUnavailable), auth.errorMessage.value)
+            assertEquals(keyringUnavailableUiMessage(), auth.errorMessage.value)
         } finally {
             stateDir.deleteRecursively()
             server.stop(0)
@@ -557,7 +558,7 @@ class DesktopClerkAuthTest {
                 override fun store(key: String, value: String): Boolean =
                     if (failRefreshStore && key == "refresh_token") false else backing.store(key, value)
 
-                override fun lookup(key: String): String? = backing.lookup(key)
+                override fun read(key: String): SecretReadResult = backing.read(key)
                 override fun clear(key: String): Boolean = backing.clear(key)
             }
             var openedUrl: String? = null
@@ -580,9 +581,9 @@ class DesktopClerkAuthTest {
             val refreshed = auth.getToken(forceRefresh = true, staleToken = initialAccess)
             assertEquals(null, refreshed)
             assertEquals(AuthState.SignedOut, auth.state.value)
-            assertEquals(uiMessage(UiMessageKey.AuthKeyringUnavailable), auth.errorMessage.value)
-            assertEquals(null, store.lookup("access_token"))
-            assertEquals(null, store.lookup("refresh_token"))
+            assertEquals(keyringUnavailableUiMessage(), auth.errorMessage.value)
+            assertEquals(null, store.value("access_token"))
+            assertEquals(null, store.value("refresh_token"))
         } finally {
             stateDir.deleteRecursively()
             server.stop(0)
@@ -620,8 +621,8 @@ class DesktopClerkAuthTest {
             assertTrue(result.isFailure)
             assertEquals(AuthState.SignedOut, auth.state.value)
             assertEquals(uiMessage(UiMessageKey.AuthInvalidTokenResponse), auth.errorMessage.value)
-            assertEquals(null, store.lookup("access_token"))
-            assertEquals(null, store.lookup("refresh_token"))
+            assertEquals(null, store.value("access_token"))
+            assertEquals(null, store.value("refresh_token"))
         } finally {
             stateDir.deleteRecursively()
             server.stop(0)
@@ -646,7 +647,7 @@ class DesktopClerkAuthTest {
             )
             auth.restoreSession()
             assertEquals(AuthState.SignedOut, auth.state.value)
-            assertEquals(null, store.lookup("access_token"))
+            assertEquals(null, store.value("access_token"))
             assertEquals(uiMessage(UiMessageKey.AuthSessionExpired), auth.errorMessage.value)
         } finally {
             stateDir.deleteRecursively()
@@ -694,11 +695,273 @@ class DesktopClerkAuthTest {
             assertEquals(null, refreshed)
             assertEquals(AuthState.SignedOut, auth.state.value)
             assertEquals(uiMessage(UiMessageKey.AuthSessionExpired), auth.errorMessage.value)
-            assertEquals(null, store.lookup("access_token"))
-            assertEquals(null, store.lookup("refresh_token"))
+            assertEquals(null, store.value("access_token"))
+            assertEquals(null, store.value("refresh_token"))
         } finally {
             stateDir.deleteRecursively()
             server.stop(0)
+        }
+    }
+
+    private fun keyringUnavailableUiMessage(): UiMessage =
+        if (DesktopOs.detect() == DesktopOs.Linux) {
+            uiMessage(UiMessageKey.AuthKeyringUnavailableLinux)
+        } else {
+            uiMessage(UiMessageKey.AuthKeyringUnavailable)
+        }
+
+    private fun SecretStore.value(key: String): String? =
+        when (val result = read(key)) {
+            is SecretReadResult.Found -> result.value
+            SecretReadResult.Missing, SecretReadResult.Unavailable -> null
+        }
+
+    @Test
+    fun restoreSessionKeyringUnavailableKeepsSecretsAndSurfacesError() = runBlocking {
+        val stateDir = java.nio.file.Files.createTempDirectory("vabotham-auth-restore-unavailable").toFile()
+        try {
+            val backing = InMemorySecretStore()
+            backing.store("access_token", jwt())
+            backing.store("refresh_token", "refresh-1")
+            val clearKeys = mutableListOf<String>()
+            val store = object : SecretStore {
+                override fun isAvailable(): Boolean = true
+                override fun store(key: String, value: String): Boolean = backing.store(key, value)
+                override fun read(key: String): SecretReadResult =
+                    if (key == "refresh_token") SecretReadResult.Unavailable else backing.read(key)
+                override fun clear(key: String): Boolean {
+                    clearKeys += key
+                    return backing.clear(key)
+                }
+            }
+            val auth = DesktopClerkAuth(
+                config = DesktopConfig(
+                    serverUrl = "https://api.vabotham.com",
+                    clerkIssuer = "https://clerk.vabotham.com",
+                    clerkClientId = "client-1",
+                ),
+                secretStore = store,
+                stateDirOverride = stateDir,
+                openBrowser = {},
+            )
+            auth.restoreSession()
+            assertEquals(AuthState.SignedOut, auth.state.value)
+            assertEquals(keyringUnavailableUiMessage(), auth.errorMessage.value)
+            assertTrue(clearKeys.isEmpty(), "Unavailable/read error must not clear stored secrets")
+            assertTrue(backing.read("access_token") is SecretReadResult.Found)
+            assertTrue(backing.read("refresh_token") is SecretReadResult.Found)
+        } finally {
+            stateDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun restoreSessionReadsBothTokensBeforeClearingWhenOneIsMissingAndOtherUnavailable() = runBlocking {
+        val stateDir = java.nio.file.Files.createTempDirectory("vabotham-auth-restore-order").toFile()
+        try {
+            val reads = mutableListOf<String>()
+            val clears = mutableListOf<String>()
+            val store = object : SecretStore {
+                override fun isAvailable(): Boolean = true
+                override fun store(key: String, value: String): Boolean = true
+                override fun read(key: String): SecretReadResult {
+                    reads += key
+                    return if (key == "access_token") SecretReadResult.Missing else SecretReadResult.Unavailable
+                }
+                override fun clear(key: String): Boolean {
+                    clears += key
+                    return true
+                }
+            }
+            val auth = DesktopClerkAuth(
+                config = DesktopConfig(
+                    serverUrl = "https://api.vabotham.com",
+                    clerkIssuer = "https://clerk.vabotham.com",
+                    clerkClientId = "client-1",
+                ),
+                secretStore = store,
+                stateDirOverride = stateDir,
+                openBrowser = {},
+            )
+            auth.restoreSession()
+            assertEquals(listOf("access_token", "refresh_token"), reads)
+            assertTrue(clears.isEmpty())
+            assertEquals(keyringUnavailableUiMessage(), auth.errorMessage.value)
+        } finally {
+            stateDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun uriHandlerFailureBlocksSignInAndDevRunIsAllowed() {
+        val stateDir = java.nio.file.Files.createTempDirectory("vabotham-auth-uri").toFile()
+        try {
+            var opened = false
+            val failed = DesktopClerkAuth(
+                config = DesktopConfig(
+                    serverUrl = "https://api.vabotham.com",
+                    clerkIssuer = "https://clerk.vabotham.com",
+                    clerkClientId = "client-1",
+                ),
+                secretStore = InMemorySecretStore(),
+                stateDirOverride = stateDir,
+                openBrowser = { opened = true },
+                preSignInUriCheck = { UriRegistrationResult.Failed },
+            )
+            failed.beginSignIn()
+            assertTrue(!opened)
+            assertEquals(uiMessage(UiMessageKey.AuthUriHandlerUnavailable), failed.errorMessage.value)
+
+            var devOpened = false
+            val dev = DesktopClerkAuth(
+                config = DesktopConfig(
+                    serverUrl = "https://api.vabotham.com",
+                    clerkIssuer = "https://clerk.vabotham.com",
+                    clerkClientId = "client-1",
+                ),
+                secretStore = InMemorySecretStore(),
+                stateDirOverride = stateDir,
+                openBrowser = { devOpened = true },
+                preSignInUriCheck = { UriRegistrationResult.SkippedDevRun },
+            )
+            dev.beginSignIn()
+            assertTrue(devOpened)
+            assertEquals(AuthState.SigningIn, dev.state.value)
+        } finally {
+            stateDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun signOutClearFailureSurfacesKeyringErrorAndRetries() = runBlocking {
+        val stateDir = java.nio.file.Files.createTempDirectory("vabotham-auth-signout-clear-fail").toFile()
+        try {
+            val backing = InMemorySecretStore()
+            backing.store("access_token", jwt())
+            backing.store("refresh_token", "refresh-1")
+            backing.store("user_email", "user@example.test")
+            var clearAttempts = 0
+            val failingClearStore = object : SecretStore {
+                override fun isAvailable(): Boolean = true
+                override fun store(key: String, value: String): Boolean = backing.store(key, value)
+                override fun read(key: String): SecretReadResult = backing.read(key)
+                override fun clear(key: String): Boolean {
+                    clearAttempts++
+                    return false
+                }
+            }
+            val auth = DesktopClerkAuth(
+                config = DesktopConfig(
+                    serverUrl = "https://api.vabotham.com",
+                    clerkIssuer = "https://clerk.vabotham.com",
+                    clerkClientId = "client-1",
+                ),
+                secretStore = failingClearStore,
+                stateDirOverride = stateDir,
+                openBrowser = {},
+            )
+            auth.signOut()
+            assertEquals(AuthState.SignedOut, auth.state.value)
+            assertEquals(keyringUnavailableUiMessage(), auth.errorMessage.value)
+            assertTrue(clearAttempts >= 6, "expected retries for all three secrets, got $clearAttempts")
+            assertTrue(backing.read("access_token") is SecretReadResult.Found)
+        } finally {
+            stateDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun restoreSessionExpiredClearFailureSurfacesKeyringError() = runBlocking {
+        val stateDir = java.nio.file.Files.createTempDirectory("vabotham-auth-restore-clear-fail").toFile()
+        try {
+            val backing = InMemorySecretStore()
+            backing.store("access_token", jwt(exp = 1))
+            val store = object : SecretStore {
+                override fun isAvailable(): Boolean = true
+                override fun store(key: String, value: String): Boolean = backing.store(key, value)
+                override fun read(key: String): SecretReadResult = backing.read(key)
+                override fun clear(key: String): Boolean = false
+            }
+            val auth = DesktopClerkAuth(
+                config = DesktopConfig(
+                    serverUrl = "http://127.0.0.1:1",
+                    clerkIssuer = "http://127.0.0.1:1",
+                    clerkClientId = "client-1",
+                ),
+                secretStore = store,
+                stateDirOverride = stateDir,
+                openBrowser = {},
+            )
+            auth.restoreSession()
+            assertEquals(AuthState.SignedOut, auth.state.value)
+            assertEquals(keyringUnavailableUiMessage(), auth.errorMessage.value)
+            assertTrue(backing.read("access_token") is SecretReadResult.Found)
+        } finally {
+            stateDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun explicitWindowsOsSelectsWindowsCredentialStoreByDefault() {
+        val stateDir = java.nio.file.Files.createTempDirectory("vabotham-auth-windows-default").toFile()
+        try {
+            var opened = false
+            val auth = DesktopClerkAuth(
+                config = DesktopConfig(
+                    serverUrl = "https://api.vabotham.com",
+                    clerkIssuer = "https://clerk.vabotham.com",
+                    clerkClientId = "client-1",
+                ),
+                stateDirOverride = stateDir,
+                openBrowser = { opened = true },
+                os = DesktopOs.Windows,
+            )
+            auth.beginSignIn()
+            if (DesktopOs.detect() == DesktopOs.Windows) {
+                assertTrue(opened, "Windows Credential Manager should be selected by default")
+                assertEquals(AuthState.SigningIn, auth.state.value)
+            } else {
+                assertEquals(uiMessage(UiMessageKey.AuthKeyringUnavailable), auth.errorMessage.value)
+            }
+        } finally {
+            stateDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun windowsRealCredentialManagerSignOutClearsAllSecrets() {
+        if (DesktopOs.detect() != DesktopOs.Windows) return
+        if (System.getenv("VABOTHAM_WINDOWS_REAL_CREDENTIAL_TEST") != "1") return
+        runBlocking {
+        val keys = listOf("access_token", "refresh_token", "user_email")
+        keys.forEach { WindowsCredentialStore.clear(it) }
+        val stateDir = java.nio.file.Files.createTempDirectory("vabotham-auth-windows-signout").toFile()
+        try {
+            assertTrue(WindowsCredentialStore.isAvailable())
+            assertTrue(WindowsCredentialStore.store("access_token", jwt()))
+            assertTrue(WindowsCredentialStore.store("refresh_token", "refresh-windows"))
+            assertTrue(WindowsCredentialStore.store("user_email", "windows@example.test"))
+            val auth = DesktopClerkAuth(
+                config = DesktopConfig(
+                    serverUrl = "https://api.vabotham.com",
+                    clerkIssuer = "https://clerk.vabotham.com",
+                    clerkClientId = "client-1",
+                ),
+                secretStore = WindowsCredentialStore,
+                stateDirOverride = stateDir,
+                openBrowser = {},
+                os = DesktopOs.Windows,
+            )
+            auth.signOut()
+            assertEquals(AuthState.SignedOut, auth.state.value)
+            assertEquals(null, auth.errorMessage.value)
+            keys.forEach { key ->
+                assertTrue(WindowsCredentialStore.read(key) is SecretReadResult.Missing, "credential target $key should be removed")
+            }
+        } finally {
+            keys.forEach { WindowsCredentialStore.clear(it) }
+            stateDir.deleteRecursively()
+        }
         }
     }
 }

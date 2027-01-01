@@ -443,7 +443,9 @@
     <string name="undo_label_delete_card">Eliminar «%1$s»</string>
     <string name="auth_session_expired">La sesión ha caducado. Vuelve a iniciar sesión.</string>
     <string name="auth_not_configured">El inicio de sesión no está configurado en esta versión de VaboTham.</string>
-    <string name="auth_keyring_unavailable">Falta el asistente del llavero de escritorio (secret-tool) o está bloqueado. Instala libsecret-tools (Debian/Ubuntu) o libsecret (Arch/Fedora) y desbloquea tu llavero para iniciar sesión.</string>
+    <string name="auth_keyring_unavailable">El llavero del sistema o el administrador de credenciales no está disponible o está bloqueado. Desbloquéalo e intenta iniciar sesión de nuevo.</string>
+    <string name="auth_keyring_unavailable_linux">El llavero del sistema no está disponible o está bloqueado. En Debian/Ubuntu instala libsecret-tools, o en Arch/Fedora instala libsecret; después desbloquea tu llavero e intenta iniciar sesión de nuevo.</string>
+    <string name="auth_uri_handler_unavailable">VaboTham no pudo registrar el controlador del enlace de inicio de sesión (vabotham://). Registra el protocolo vabotham:// para VaboTham en Configuración de Windows o reinstala la aplicación e inténtalo de nuevo.</string>
     <string name="auth_session_not_started">Tu inicio de sesión caducó. Inténtalo de nuevo.</string>
     <string name="auth_invalid_callback">No pudimos completar el inicio de sesión. Inténtalo de nuevo.</string>
     <string name="auth_state_mismatch">No pudimos verificar tu inicio de sesión. Empieza de nuevo.</string>
@@ -605,6 +607,8 @@
     <string name="ui_choose_color_background">Elegir color y fondo</string>
     <string name="ui_choose_emoji">Elegir emoji</string>
     <string name="ui_use_color_dot">Usar punto de color</string>
+    <string name="instance_unresponsive_title">VaboTham ya se está ejecutando</string>
+    <string name="instance_unresponsive_body">VaboTham ya se está ejecutando pero no responde. Cierra el proceso de VaboTham existente e inténtalo de nuevo.</string>
     <string name="tray_show">Mostrar VaboTham</string>
     <string name="tray_agenda">Agenda</string>
     <string name="tray_agenda_count">Agenda (%1$d)</string>

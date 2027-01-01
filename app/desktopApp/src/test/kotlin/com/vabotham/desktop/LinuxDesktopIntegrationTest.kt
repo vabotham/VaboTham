@@ -1,5 +1,6 @@
 package com.vabotham.desktop
 
+import com.vabotham.shared.platform.DesktopOs
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
@@ -11,6 +12,7 @@ import kotlin.test.assertTrue
 class LinuxDesktopIntegrationTest {
     @Test
     fun resolvesAppImageAndPortableBinaryAndSkipsJavaDevProcess() {
+        if (DesktopOs.detect() != DesktopOs.Linux) return
         val dir = Files.createTempDirectory("vabotham-launcher-test").toFile()
         try {
             val appImage = File(dir, "VaboTham.AppImage").apply {
@@ -42,6 +44,7 @@ class LinuxDesktopIntegrationTest {
 
     @Test
     fun registersDesktopEntryAndIconForPortableInstallAndUpdatesMimeHandler() {
+        if (DesktopOs.detect() != DesktopOs.Linux) return
         val dir = Files.createTempDirectory("vabotham-xdg-test").toFile()
         try {
             val portableDir = File(dir, "portable/VaboTham/bin").apply { mkdirs() }
@@ -77,6 +80,7 @@ class LinuxDesktopIntegrationTest {
 
     @Test
     fun skipsRegistrationWhenSystemPackageOwnsHandlerForInstalledAndPortableRuns() {
+        if (DesktopOs.detect() != DesktopOs.Linux) return
         val dir = Files.createTempDirectory("vabotham-sys-test").toFile()
         try {
             val sysApps = File(dir, "usr/share/applications").apply { mkdirs() }

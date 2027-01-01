@@ -64,9 +64,13 @@
 - Android (`app/androidApp`) uses Clerk Android SDK `AuthView`/`UserButton` with
   `AndroidClerkAuth` bridging Clerk's session token cache to the shared Ktor client; only the
   public `CLERK_PUBLISHABLE_KEY` is shipped via `BuildConfig` (no client secrets).
-- Linux desktop (`app/desktopApp`) uses Clerk OAuth PKCE in the system browser with CSRF state
-  validation and stores `access_token`/`refresh_token` in the OS keyring via `secret-tool` under
-  schema `com.vabotham.auth` (never plaintext prefs/files); UI prefs live in XDG config.
+- Desktop (`app/desktopApp`, Windows and Linux) uses Clerk OAuth PKCE in the system browser with
+  CSRF state validation and stores `access_token`/`refresh_token` in the OS keyring: Windows
+  Credential Manager via a custom JNA `advapi32` binding (`vabotham:*` targets, ≤2560-byte UTF-8
+  blobs) or Linux `secret-tool` under schema `com.vabotham.auth` (never plaintext prefs/files);
+  UI prefs live in `%APPDATA%\VaboTham` on Windows or XDG config on Linux. Secret-store reads
+  distinguish `Missing` from `Unavailable`; unavailable storage surfaces `AuthKeyringUnavailable` (Windows) or
+  `AuthKeyringUnavailableLinux` with package hints (Linux) and never clears stored tokens.
 - The shared pure-Kotlin `MarkdownParser` interprets no raw HTML/JS and restricts links to
   `http(s)` (`javascript:` rejected), covered by `MarkdownCoreParityTest`, and is rendered by the
   shared Compose `MarkdownPreview`/`MarkdownDescription` via `Text`/`AnnotatedString` (never

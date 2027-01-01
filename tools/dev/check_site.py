@@ -14,10 +14,40 @@ ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "web" / "site"
 REQUIRED_ROUTES = {
     "/": SITE / "index.html",
+    "/download": SITE / "download" / "index.html",
     "/privacy": SITE / "privacy" / "index.html",
     "/terms": SITE / "terms" / "index.html",
     "/delete-account": SITE / "delete-account" / "index.html",
 }
+DOWNLOAD_PAGE = SITE / "download" / "index.html"
+VERIFY_PUBLIC_KEY = SITE / "vabotham-minisign.pub"
+REPO_PUBLIC_KEY = ROOT / "tools" / "release" / "vabotham-minisign.pub"
+GLOBAL_EXTERNAL_ALLOWLIST = {
+    "https://github.com/vabotham/VaboTham",
+    "https://developers.google.com/terms/api-services-user-data-policy",
+    "https://myaccount.google.com/permissions",
+}
+RELEASE_LATEST_DOWNLOAD = "https://github.com/vabotham/VaboTham/releases/latest/download/"
+DOWNLOAD_DIRECT_FILES = (
+    "vabotham-windows-x86_64.msi",
+    "vabotham-windows-x86_64.exe",
+    "vabotham-linux-x86_64.deb",
+    "vabotham-linux-x86_64.rpm",
+    "vabotham-linux-x86_64.pkg.tar.zst",
+    "vabotham-linux-x86_64.tar.gz",
+    "vabotham-android.apk",
+    "SHA256SUMS.txt",
+    "SHA256SUMS.txt.minisig",
+)
+DOWNLOAD_EXTERNAL_ALLOWLIST = GLOBAL_EXTERNAL_ALLOWLIST | {
+    "https://github.com/vabotham/VaboTham/releases",
+    "https://github.com/vabotham/VaboTham/releases/latest",
+    "https://github.com/vabotham/VaboTham#verifying-downloads",
+    "https://github.com/vabotham/VaboTham/blob/main/packaging/windows/README.md",
+    "https://github.com/vabotham/VaboTham/blob/main/packaging/linux/README.md",
+    "https://play.google.com/apps/testing/com.vabotham.app",
+    "https://groups.google.com/g/vabotham-app-testers",
+} | {RELEASE_LATEST_DOWNLOAD + name for name in DOWNLOAD_DIRECT_FILES}
 EXPECTED_PAGES = list(REQUIRED_ROUTES.values()) + [SITE / "404.html"]
 FORBIDDEN_PLACEHOLDERS = (
     "example.com",
@@ -188,13 +218,22 @@ def main() -> int:
                     errors.append(f"homepage must not load app runtime '{forbidden}'")
         for tag, key, raw in parser.links:
             link = raw.strip()
-            if not link or link.startswith(("#", "mailto:", "tel:", "data:", "javascript:")):
-                if link.startswith("#") and link[1:] and link[1:] not in parser.ids:
+            if not link:
+                continue
+            lowered_link = link.lower()
+            if lowered_link.startswith("#"):
+                if link[1:] and link[1:] not in parser.ids:
                     errors.append(f"broken in-page anchor {link} in {page.relative_to(ROOT)}")
                 continue
+            if lowered_link.startswith(("mailto:", "tel:")):
+                continue
+            if lowered_link.startswith(("data:", "javascript:")):
+                errors.append(f"forbidden link scheme '{link}' in {page.relative_to(ROOT)}")
+                continue
             parts = urlsplit(link)
-            if parts.scheme in {"http", "https"}:
-                if parts.netloc == "vabotham.com":
+            protocol_relative = link.startswith("//")
+            if protocol_relative or parts.scheme in {"http", "https"}:
+                if not protocol_relative and parts.netloc == "vabotham.com":
                     target_path = parts.path or "/"
                     anchor = parts.fragment
                     target = resolve_route(target_path)
@@ -202,8 +241,15 @@ def main() -> int:
                         errors.append(f"broken internal URL {link} in {page.relative_to(ROOT)}")
                     elif target is not None and anchor and anchor not in all_ids.get(target, set()):
                         errors.append(f"broken anchor {link} in {page.relative_to(ROOT)}")
+                else:
+                    allowed_external = (
+                        DOWNLOAD_EXTERNAL_ALLOWLIST if page == DOWNLOAD_PAGE else GLOBAL_EXTERNAL_ALLOWLIST
+                    )
+                    if link not in allowed_external:
+                        errors.append(f"external link not allowed '{link}' in {page.relative_to(ROOT)}")
                 continue
-            if parts.scheme or link.startswith("//"):
+            if parts.scheme:
+                errors.append(f"unsupported link scheme '{link}' in {page.relative_to(ROOT)}")
                 continue
             target = resolve_route(parts.path)
             if target is None:
@@ -230,7 +276,7 @@ def main() -> int:
         errors.append(f"invalid site.webmanifest: {exc}")
 
     privacy = (SITE / "privacy" / "index.html").read_text(encoding="utf-8").lower()
-    for needle in ("clerk", "railway", "united states", "google fonts", "cookies", "notifications", "consent", "troubleshooting", "portability", "object", "support@vabotham.com", "do not sell", "delete your account", "settings → data → export your data", "export requests"):
+    for needle in ("clerk", "railway", "united states", "google fonts", "cookies", "notifications", "consent", "troubleshooting", "portability", "object", "support@vabotham.com", "do not sell", "delete your account", "settings → data → export your data", "export requests", "windows desktop"):
         if needle not in privacy:
             errors.append(f"privacy policy missing required disclosure: {needle}")
     for tech_detail in ("postgresql", "clerk.vabotham.com", "accounts.vabotham.com", "cloudfront", "amazon web services"):
@@ -240,14 +286,14 @@ def main() -> int:
     if region_match is not None:
         errors.append(f"privacy policy must not expose internal region id '{region_match.group(0)}'")
     terms = (SITE / "terms" / "index.html").read_text(encoding="utf-8").lower()
-    for needle in ("13 years", "16", "governing law", "limitation of liability", "support@vabotham.com", "acceptable use", "settings → data → export your data"):
+    for needle in ("13 years", "16", "governing law", "limitation of liability", "support@vabotham.com", "acceptable use", "settings → data → export your data", "windows desktop"):
         if needle not in terms:
             errors.append(f"terms page missing required section: {needle}")
     for terms_vendor in ("postgresql", "clerk.vabotham.com", "accounts.vabotham.com", "railway", "amazon web services"):
         if terms_vendor in terms:
             errors.append(f"terms page must not expose internal vendor/infra detail '{terms_vendor}'")
     delete = (SITE / "delete-account" / "index.html").read_text(encoding="utf-8").lower()
-    for needle in ("settings", "delete", "boards", "lists", "tasks", "checklists", "tags", "reminders", "focus", "sign-in account", "30 days", "support@vabotham.com", "export your data", "export request history"):
+    for needle in ("settings", "delete", "boards", "lists", "tasks", "checklists", "tags", "reminders", "focus", "sign-in account", "30 days", "support@vabotham.com", "export your data", "export request history", "windows desktop"):
         if needle not in delete:
             errors.append(f"delete-account page missing required disclosure: {needle}")
     for raw_table in ("checklist_items", "focus_sessions", "card_tags", "postgresql"):
@@ -266,7 +312,7 @@ def main() -> int:
         if "/app/" in homepage_parser.landmark_links["footer"]:
             errors.append("homepage footer should not duplicate '/app/' CTA")
         homepage_text = " ".join(homepage_parser.text_parts).lower()
-        for needle in ("personal task organizer", "sign in with email", "google"):
+        for needle in ("personal task organizer", "sign in with email", "google", "windows"):
             if needle not in homepage_text:
                 errors.append(f"homepage missing clear app/sign-in description: {needle}")
         img_srcs = {raw for tag, _, raw in homepage_parser.links if tag == "img"}
@@ -323,11 +369,22 @@ def main() -> int:
             errors.append(f"site footer must not show visible 'Source code' text in {page_path.relative_to(ROOT)}")
         for tag, key, raw in page_parser.links:
             if "github.com" in raw.lower() and (tag != "a" or key != "href" or raw.strip() != "https://github.com/vabotham/VaboTham"):
-                errors.append(f"non-canonical github.com reference '{raw}' in {page_path.relative_to(ROOT)}")
+                if not (
+                    page_path == DOWNLOAD_PAGE
+                    and raw.strip() in DOWNLOAD_EXTERNAL_ALLOWLIST
+                    and "github.com/vabotham/VaboTham" in raw
+                ):
+                    errors.append(f"non-canonical github.com reference '{raw}' in {page_path.relative_to(ROOT)}")
         for lm in ("header", "main"):
             for link in page_parser.landmark_links[lm]:
                 if "github.com" in link.lower():
+                    if page_path == DOWNLOAD_PAGE and link.strip() in DOWNLOAD_EXTERNAL_ALLOWLIST:
+                        continue
                     errors.append(f"github.com link '{link}' must stay in footer only in {page_path.relative_to(ROOT)}")
+        if "/download" not in header_links:
+            errors.append(f"site header must include '/download' link in {page_path.relative_to(ROOT)}")
+        if "/download" not in footer_links:
+            errors.append(f"site footer must include '/download' link in {page_path.relative_to(ROOT)}")
 
     asset_versions: set[str] = set()
     for page, parser in pages.items():
@@ -347,6 +404,61 @@ def main() -> int:
         caddy_text = caddyfile.read_text(encoding="utf-8")
         if 'header @site_dynamic Cache-Control "no-cache"' not in caddy_text:
             errors.append('web/Caddyfile must set header @site_dynamic Cache-Control "no-cache"')
+
+    download_parser = pages.get(DOWNLOAD_PAGE)
+    if download_parser is not None:
+        download_text = DOWNLOAD_PAGE.read_text(encoding="utf-8")
+        download_visible = " ".join(download_parser.text_parts + download_parser.customer_text_parts).lower()
+        for needle in (
+            "windows 11",
+            "10 22h2",
+            "linux",
+            "android",
+            "google play",
+            "signed apk",
+            "download .apk",
+            "minisign",
+            "vabotham-minisign.pub",
+            "not yet authenticode-signed",
+        ):
+            if needle not in download_visible:
+                errors.append(f"/download missing required content: {needle}")
+        for forbidden in ("authenticode pending", "coming soon", "debug apk", "app-debug.apk"):
+            if forbidden in download_text.lower():
+                errors.append(f"/download must not include '{forbidden}'")
+        download_links = [raw.strip() for _, _, raw in download_parser.links]
+        for tag, key, raw in download_parser.links:
+            link = raw.strip()
+            parts = urlsplit(link)
+            if parts.scheme in {"http", "https"} and parts.netloc != "vabotham.com":
+                if link not in DOWNLOAD_EXTERNAL_ALLOWLIST:
+                    errors.append(f"/download external link not allowed: {link}")
+            if tag == "a" and link.lower().endswith(".apk") and link != RELEASE_LATEST_DOWNLOAD + "vabotham-android.apk":
+                errors.append(f"/download APK link must use the signed release alias: {link}")
+        for required_link in (
+            "https://groups.google.com/g/vabotham-app-testers",
+            "https://play.google.com/apps/testing/com.vabotham.app",
+            "https://github.com/vabotham/VaboTham/releases",
+            "https://github.com/vabotham/VaboTham#verifying-downloads",
+            "https://github.com/vabotham/VaboTham/blob/main/packaging/windows/README.md",
+            "https://github.com/vabotham/VaboTham/blob/main/packaging/linux/README.md",
+            "/vabotham-minisign.pub",
+        ) + tuple(RELEASE_LATEST_DOWNLOAD + name for name in DOWNLOAD_DIRECT_FILES):
+            if required_link not in download_links:
+                errors.append(f"/download missing link: {required_link}")
+    if not VERIFY_PUBLIC_KEY.is_file() or not REPO_PUBLIC_KEY.is_file():
+        errors.append("minisign public key must exist in both web/site and tools/release")
+    elif VERIFY_PUBLIC_KEY.read_bytes() != REPO_PUBLIC_KEY.read_bytes():
+        errors.append("web/site/vabotham-minisign.pub must match tools/release/vabotham-minisign.pub byte-for-byte")
+    else:
+        key_text = VERIFY_PUBLIC_KEY.read_text(encoding="utf-8")
+        key_lines = key_text.strip().splitlines()
+        if (
+            len(key_lines) < 2
+            or not key_lines[0].startswith("untrusted comment: minisign public key")
+            or not key_lines[1].startswith(("RW", "RWT"))
+        ):
+            errors.append("invalid minisign public key format")
 
     if errors:
         print("SITE CHECK FAILED:", file=sys.stderr)

@@ -10,7 +10,7 @@ Thank you for your interest in contributing! Please read the guidelines below be
 
 ## Scope & Review Policy
 
-VaboTham aims to stay calm, focused, and maintainable across Web, Android, and Linux Desktop. Opening an issue or pull request does not guarantee implementation or acceptance:
+VaboTham aims to stay calm, focused, and maintainable across Web, Android, and Windows & Linux Desktop. Opening an issue or pull request does not guarantee implementation or acceptance:
 
 - **Discuss larger changes first:** Before working on a new feature, UI redesign, or API/schema change, open an issue or start a thread in [GitHub Discussions (Ideas)](https://github.com/vabotham/VaboTham/discussions/categories/ideas) to confirm it fits VaboTham's scope and design direction.
 - **Small fixes welcome directly:** Clear bug fixes, documentation updates, and translation fixes can go straight to a PR.
@@ -33,9 +33,12 @@ Run the checks relevant to your change locally before pushing:
 git diff --check
 python3 tools/parity/i18n_parity.py
 python3 tools/dev/check_site.py
+python3 tools/dev/check_release_workflow.py
 ./gradlew :core:jvmTest :shared:desktopTest :server:test --no-daemon --console=plain
 ./gradlew :app:androidApp:testDebugUnitTest :app:androidApp:lintDebug --no-daemon --console=plain
 ```
+
+Windows desktop changes are additionally verified by the `Windows Desktop Build & Tests` CI job on `windows-2025` (MSI/EXE build and packaged license/notice assertions); Linux hosts can run all cross-platform tests locally but cannot build Windows installers. Release integrity requires minisign-signed `SHA256SUMS.txt` and GitHub build provenance attestations; never publish Windows installers without them. Windows installers are not yet Authenticode-signed, and public docs should state only current shipped status.
 
 ## License
 

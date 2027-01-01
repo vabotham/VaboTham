@@ -24,6 +24,8 @@ buildscript {
                 "org.bouncycastle:bcprov-jdk18on:1.87",
                 "org.bouncycastle:bcpkix-jdk18on:1.87",
                 "org.jdom:jdom2:2.0.6.1",
+                "net.java.dev.jna:jna:5.19.1",
+                "net.java.dev.jna:jna-platform:5.19.1",
             )
         }
     }
@@ -37,6 +39,19 @@ plugins {
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.compose.multiplatform) apply false
+}
+
+allprojects {
+    configurations.configureEach {
+        resolutionStrategy {
+            // Pin JNA explicitly (desktop Windows Credential Manager/SystemParametersInfo);
+            // never inherit older transitive 5.6/5.9 copies from plugins/dependencies.
+            force(
+                "net.java.dev.jna:jna:5.19.1",
+                "net.java.dev.jna:jna-platform:5.19.1",
+            )
+        }
+    }
 }
 
 // Security override: keep transitive Wasm NPM dependencies (Ktor client `ws`) patched against
@@ -205,7 +220,10 @@ fun buildOssLicensesSource(): String {
     )
     val defsById = licenseDefs.associateBy { it.id }
 
-    fun classifyLicense(name: String, url: String): String {
+    fun classifyLicense(coord: String, name: String, url: String): String {
+        val group = coord.substringBefore(':')
+        // JNA's POM declares LGPL-2.1-or-later and Apache-2.0; elect Apache-2.0 explicitly.
+        if (group == "net.java.dev.jna") return "apache-2.0"
         val lower = "$name $url".lowercase()
         val apache2 = (lower.contains("apache") &&
             Regex("(?:^|[^a-z0-9])2(?:\\.0)?(?:[^a-z0-9]|$)").containsMatchIn(lower) &&
@@ -355,7 +373,7 @@ fun buildOssLicensesSource(): String {
         val info = infoFor(coord)
             ?: throw GradleException("Missing POM for resolved client dependency $coord")
         val licenseIds = info.licenses.map { (licenseName, licenseUrl) ->
-            classifyLicense(licenseName, licenseUrl)
+            classifyLicense(coord, licenseName, licenseUrl)
         }.distinct()
         val effectiveLicenses = if (licenseIds.isEmpty()) {
             throw GradleException("No license metadata found for resolved client dependency $coord")

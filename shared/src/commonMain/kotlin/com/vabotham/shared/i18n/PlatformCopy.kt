@@ -4,6 +4,16 @@ import com.vabotham.shared.resources.Res
 import com.vabotham.shared.resources.*
 import org.jetbrains.compose.resources.getString
 
+data class StartupWarningCopy(
+    val title: String,
+    val body: String,
+)
+
+suspend fun loadInstanceUnresponsiveCopy(): StartupWarningCopy = StartupWarningCopy(
+    title = getString(Res.string.instance_unresponsive_title),
+    body = getString(Res.string.instance_unresponsive_body),
+)
+
 data class FilePickerCopy(
     val trelloDialogTitle: String,
     val trelloFilterName: String,

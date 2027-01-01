@@ -3,9 +3,11 @@ package com.vabotham.desktop
 import com.vabotham.core.FocusState
 import com.vabotham.core.FocusTimerMachine
 import com.vabotham.shared.i18n.TrayCopy
+import com.vabotham.shared.platform.DesktopOs
 import java.awt.Color
 import java.awt.GradientPaint
 import java.awt.GraphicsEnvironment
+import java.awt.Image
 import java.awt.MenuItem
 import java.awt.PopupMenu
 import java.awt.RenderingHints
@@ -13,8 +15,10 @@ import java.awt.SystemTray
 import java.awt.TrayIcon
 import java.awt.geom.Path2D
 import java.awt.geom.RoundRectangle2D
+import java.awt.image.BaseMultiResolutionImage
 import java.awt.image.BufferedImage
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.SwingUtilities
 
 internal data class DesktopTraySnapshot(
@@ -26,10 +30,9 @@ internal data class DesktopTraySnapshot(
 )
 
 /**
- * Linux system tray integration backed by AWT SystemTray (XEmbed) with safe host checks.
- * On GNOME Shell (where AppIndicator hosts SNI only, not XEmbed), close-to-tray auto-disables
- * unless an XEmbed bridge (`xembedsniproxy` / `snixembed`) is running, so the window is never
- * hidden into an invisible tray. All tray mutations and dedupe state run strictly on the EDT.
+ * System tray integration backed by AWT SystemTray. Linux checks XEmbed/GNOME compatibility
+ * (auto-disabling close-to-tray without a bridge); Windows requires only a supported non-headless
+ * AWT tray. All tray mutations and dedupe state run strictly on the EDT.
  */
 internal class DesktopTrayController(
     private val onShow: () -> Unit,
@@ -66,7 +69,7 @@ internal class DesktopTrayController(
             val ok = try {
                 val systemTray = SystemTray.getSystemTray()
                 val menu = PopupMenu()
-                val trayIcon = TrayIcon(renderTrayIcon(activeFocus = false), initial.copy.appName, menu).apply {
+                val trayIcon = TrayIcon(renderTrayIconImage(activeFocus = false), initial.copy.appName, menu).apply {
                     isImageAutoSize = true
                     addActionListener { onShow() }
                 }
@@ -127,7 +130,7 @@ internal class DesktopTrayController(
                 snapshot.copy.appName
             }
             if (lastFocusActiveIcon != focusRunning) {
-                trayIcon.image = renderTrayIcon(activeFocus = focusRunning)
+                trayIcon.image = renderTrayIconImage(activeFocus = focusRunning)
             }
             val menu = trayIcon.popupMenu ?: PopupMenu().also { trayIcon.popupMenu = it }
             menu.removeAll()
@@ -151,6 +154,33 @@ internal class DesktopTrayController(
             lastFocusActiveIcon = focusRunning
             lastMenuSignature = sig
         } catch (_: Throwable) {
+        }
+    }
+
+    fun showNotification(title: String, body: String, critical: Boolean): Boolean {
+        if (!isAvailable) return false
+        val trayIcon = icon ?: return false
+        val delivered = AtomicBoolean(false)
+        val block = Runnable {
+            try {
+                trayIcon.displayMessage(
+                    title,
+                    body,
+                    if (critical) TrayIcon.MessageType.WARNING else TrayIcon.MessageType.INFO,
+                )
+                delivered.set(true)
+            } catch (_: Throwable) {
+            }
+        }
+        return try {
+            if (SwingUtilities.isEventDispatchThread()) {
+                block.run()
+            } else {
+                SwingUtilities.invokeAndWait(block)
+            }
+            delivered.get()
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -178,14 +208,16 @@ internal class DesktopTrayController(
     }
 
     companion object {
-        /** Safe to call off-EDT. Checks headless, AWT XEmbed tray support, and GNOME compatibility. */
+        /** Safe to call off-EDT. Checks headless, AWT tray support, and Linux GNOME XEmbed compatibility. */
         internal fun canUseSystemTray(
             env: Map<String, String> = System.getenv(),
             headless: Boolean = GraphicsEnvironment.isHeadless(),
             awtSupported: Boolean = try { SystemTray.isSupported() } catch (_: Throwable) { false },
             hasXEmbedBridge: () -> Boolean = ::detectXEmbedBridge,
+            os: DesktopOs = DesktopOs.detect(),
         ): Boolean {
             if (headless || !awtSupported) return false
+            if (os == DesktopOs.Windows) return true
             val desktop = listOf(env["XDG_CURRENT_DESKTOP"], env["DESKTOP_SESSION"])
                 .filterNotNull()
                 .joinToString(":")
@@ -214,8 +246,14 @@ internal class DesktopTrayController(
             false
         }
 
-        private fun renderTrayIcon(activeFocus: Boolean): BufferedImage {
-            val size = 32
+        private val trayIconSizes = listOf(16, 20, 24, 32, 40, 48, 64)
+
+        private fun renderTrayIconImage(activeFocus: Boolean): Image {
+            val images = trayIconSizes.map { size -> renderTrayIcon(activeFocus, size) }
+            return BaseMultiResolutionImage(*images.toTypedArray())
+        }
+
+        internal fun renderTrayIcon(activeFocus: Boolean, size: Int = 32): BufferedImage {
             val s = size / 512.0
             val img = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
             val g = img.createGraphics()

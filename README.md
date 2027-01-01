@@ -1,10 +1,10 @@
 # VaboTham
 
-**Boards · Reminders · Focus** — Calm task boards, repeating reminders, and a built-in focus timer synced across **Web**, **Android**, and **Linux Desktop**.
+**Boards · Reminders · Focus** — Calm task boards, repeating reminders, and a built-in focus timer synced across **Web**, **Windows Desktop**, **Linux Desktop**, and **Android**.
 
 VaboTham is an open-source, privacy-first personal task organizer for planning boards, repeating reminders, and focused work across devices.
 
-- **Website & Web App:** [vabotham.com](https://vabotham.com) · [Open Web App](https://vabotham.com/app/)
+- **Website & Web App:** [vabotham.com](https://vabotham.com) · [Open Web App](https://vabotham.com/app/) · [Download VaboTham](https://vabotham.com/download)
 - **Privacy & Terms:** [Privacy Policy](https://vabotham.com/privacy) · [Terms of Service](https://vabotham.com/terms) · [Account Deletion](https://vabotham.com/delete-account)
 - **Community & Support:** [GitHub Discussions](https://github.com/vabotham/VaboTham/discussions) · `support@vabotham.com` · [Security Policy](SECURITY.md)
 - **Source & License:** [github.com/vabotham/VaboTham](https://github.com/vabotham/VaboTham) · [AGPL-3.0-or-later](LICENSE) (with Android SDK/Play Services linking permission in [NOTICE](NOTICE))
@@ -25,7 +25,7 @@ VaboTham is an open-source, privacy-first personal task organizer for planning b
 
 - **Boards, Lists & Tasks:** Customizable board colors and subtle backgrounds, collapsible lists, list task limits, Done-list completion flow, tag filtering, checklists, and Markdown notes with live preview.
 - **Trello Import & Templates:** Import existing Trello `.json` boards or start from localized templates (*Simple board*, *Weekly planner*, *Daily routines*, *Study & learning*, *Weekly review*).
-- **Agenda & Reminders:** Cross-board Overdue / Today / Upcoming Agenda view plus Google Keep–style one-time and repeating reminders (`Daily`, `Weekly`, `Monthly`, `Yearly`) with native Android alarms & Linux desktop notifications.
+- **Agenda & Reminders:** Cross-board Overdue / Today / Upcoming Agenda view plus Google Keep–style one-time and repeating reminders (`Daily`, `Weekly`, `Monthly`, `Yearly`) with native Android alarms and Windows/Linux desktop notifications.
 - **Focus Timer & Insights:** Calm countdown timer with offline queueing and crash recovery, daily stacked breakdown chart, top-10 time-by-task summary, session history with 1-click repeat, and an unfiltered 12-month activity heatmap.
 - **Real-Time Multi-Device Sync:** Live server-sent events (SSE) with delta sync, compensating Undo/Redo, and per-user offline read-only cache.
 - **9 Languages:** English, Español, 简体中文, हिन्दी, Français, Português (Brasil), ไทย, বাংলা, and 日本語.
@@ -40,10 +40,37 @@ VaboTham is an open-source, privacy-first personal task organizer for planning b
 | Platform | Description | Link |
 | --- | --- | --- |
 | 🌐 **Web App** | Use VaboTham in Chrome or Firefox — no install needed. | [Open Web App](https://vabotham.com/app/) |
-| 🤖 **Android** | Join the Android testers group on Google Play, or install the APK directly. | [Join testers](https://play.google.com/apps/testing/com.vabotham.app) · [Download APK](https://github.com/vabotham/VaboTham/releases) |
-| 🐧 **Linux Desktop** | Install from `.tar.gz`, `.deb`, `.rpm`, or Arch `.pkg.tar.zst` packages. | [Download Linux packages](https://github.com/vabotham/VaboTham/releases) |
+| 🪟 **Windows Desktop** | Windows 11 x64 (`MSI` or `EXE` installers; Windows 10 22H2 best-effort). | [Download Windows installers](https://vabotham.com/download) · [Releases](https://github.com/vabotham/VaboTham/releases/latest) |
+| 🐧 **Linux Desktop** | Install from `.tar.gz`, `.deb`, `.rpm`, or Arch `.pkg.tar.zst` packages. | [Download Linux packages](https://vabotham.com/download) · [Releases](https://github.com/vabotham/VaboTham/releases/latest) |
+| 🤖 **Android** | Join the Android testers group on Google Play, opt in to the test, or download the signed APK directly. | [Join testers group](https://groups.google.com/g/vabotham-app-testers) · [Opt in on Google Play](https://play.google.com/apps/testing/com.vabotham.app) · [Download APK](https://vabotham.com/download) |
 
-Packaging details: [Linux packaging guide](packaging/linux/README.md) · [Arch PKGBUILD](packaging/arch/PKGBUILD).
+Release files: `vabotham-<version>-windows-x86_64.msi`, `vabotham-<version>-windows-x86_64.exe`, `vabotham-<version>-linux-x86_64.tar.gz`, `.deb`, `.rpm`, the Arch `.pkg.tar.zst` package, and `vabotham-android-<version>.apk`, plus `SHA256SUMS.txt` and `SHA256SUMS.txt.minisig`. Each release also publishes stable-name copies for the direct links on [vabotham.com/download](https://vabotham.com/download): `vabotham-windows-x86_64.msi`/`.exe`, `vabotham-linux-x86_64.deb`/`.rpm`/`.pkg.tar.zst`/`.tar.gz`, and `vabotham-android.apk`; the signed manifest and provenance attestations cover both names.
+
+Packaging details: [Windows packaging guide](packaging/windows/README.md) · [Linux packaging guide](packaging/linux/README.md) · [Arch PKGBUILD](packaging/arch/PKGBUILD).
+
+**Windows uninstall cleanup:** The Windows installer/uninstaller manages installed program files only. Before uninstalling, quit VaboTham and run the installed `VaboTham.exe --cleanup-user-data` to remove Windows Credential Manager entries (`vabotham:*`), `%APPDATA%\VaboTham`, user data under `%LOCALAPPDATA%\VaboTham` (cache/logs/diagnostics; retaining only the empty `single-instance.lock` file to avoid a concurrent-launch race), and the per-user `vabotham://` protocol registration.
+
+### Verifying Downloads
+
+Every release publishes `SHA256SUMS.txt` with a detached minisign Ed25519 signature (`SHA256SUMS.txt.minisig`). The public key is committed at [`tools/release/vabotham-minisign.pub`](tools/release/vabotham-minisign.pub) and mirrored at [vabotham.com/vabotham-minisign.pub](https://vabotham.com/vabotham-minisign.pub).
+
+- Verify the signed manifest with minisign (install it from the official minisign releases, or with `scoop install minisign` / `choco install minisign` on Windows):
+
+  ```bash
+  minisign -V -m SHA256SUMS.txt -p vabotham-minisign.pub -x SHA256SUMS.txt.minisig
+  ```
+
+- Verify a file checksum:
+  - Linux/macOS: `sha256sum -c SHA256SUMS.txt`
+  - Windows PowerShell: `Get-FileHash -Algorithm SHA256 .\vabotham-<version>-windows-x86_64.msi` and compare the hash with the matching line in `SHA256SUMS.txt`.
+- Release signing and key rotation details: [`tools/release/README.md`](tools/release/README.md).
+- Optional GitHub build provenance check:
+
+  ```bash
+  gh attestation verify vabotham-<version>-windows-x86_64.msi --repo vabotham/VaboTham
+  ```
+
+Windows installers are not yet Authenticode-signed; minisign-signed checksums and provenance attestations are the current release integrity checks.
 
 ---
 
@@ -126,12 +153,12 @@ Note: With `REDIS_URL` unset, `EventHub` (SSE) and in-memory rate limits run sin
 | --- | --- |
 | `core/` | Shared KMP domain models, DTOs, UUIDv7, UTC time, LexoRank, Markdown parser |
 | `shared/` | Shared Compose Multiplatform UI, client state (`BoardController`), offline cache, 9-locale resources |
-| `app/desktopApp/` | Linux Desktop entry point (`Compose Desktop`, tray, `libsecret`, `notify-send`) |
+| `app/desktopApp/` | Windows & Linux Desktop entry point (`Compose Desktop`, tray, Windows Credential Manager / `libsecret`, desktop notifications, MSI/EXE & Linux packaging) |
 | `app/androidApp/` | Android entry point (`Clerk AuthView`, `AlarmManager`, `FocusTimerService`, Glance widget) |
 | `app/webApp/` | Kotlin/Wasm Web App entry point (`vabotham.com/app/`) |
 | `server/` | Ktor Netty backend, Flyway PostgreSQL migrations, Clerk JWKS verifier, SSE `EventHub` |
 | `web/` | Static homepage & legal pages (`web/site/`) & Caddy deployment config (`web/Dockerfile`, `web/Caddyfile`) |
-| `packaging/` | Arch Linux `PKGBUILD` and Linux `.desktop`/tray documentation |
+| `packaging/` | Windows MSI/EXE documentation and license page, Arch Linux `PKGBUILD`, and Linux `.desktop`/tray documentation |
 | `tools/` | i18n parity check, contract parity harness, OSV security scan, web/cutover scripts |
 
 ### Run Tests & Checks
@@ -152,18 +179,21 @@ python3 tools/dev/check_site.py
 
 Client builds require explicit public endpoints (`DEV-C1` — no hardcoded production keys in source):
 
-- **Linux Desktop** (baked into `DesktopBuildConfig` at build time per `DEV-C1`; runtime env/`~/.config/vabotham/config.env` overrides remain optional):
+- **Windows & Linux Desktop** (baked into `DesktopBuildConfig` at build time per `DEV-C1`; runtime env or `%APPDATA%\VaboTham\config.env` on Windows / `~/.config/vabotham/config.env` on Linux overrides remain optional):
 
   ```bash
   export VABOTHAM_SERVER_URL=https://your-api.example
   export CLERK_ISSUER=https://YOUR_CLERK_DOMAIN.clerk.accounts.dev
   export CLERK_CLIENT_ID=YOUR_CLERK_OAUTH_CLIENT_ID
 
+  # Linux app image
   ./gradlew :app:desktopApp:createDistributable --no-daemon --console=plain
-  ./app/desktopApp/build/compose/binaries/main/app/VaboTham/bin/VaboTham
+
+  # On Windows (Git Bash) build the app image plus MSI and EXE installers
+  ./gradlew :app:desktopApp:createDistributable :app:desktopApp:packageMsi :app:desktopApp:packageExe --no-daemon --console=plain
   ```
 
-  See [`packaging/linux/README.md`](packaging/linux/README.md) for optional `config.env` overrides, `.deb`/`.rpm`/`.tar.gz`/Arch packaging, and keyring details.
+  See [`packaging/windows/README.md`](packaging/windows/README.md) and [`packaging/linux/README.md`](packaging/linux/README.md) for installer details, config overrides, packaging, and keyring specifics. Windows MSI/EXE packages are built on Windows, including the `windows-2025` CI job; Linux development machines can build the Linux app image and run cross-platform tests.
 
 - **Android:**
 
@@ -196,6 +226,8 @@ Client builds require explicit public endpoints (`DEV-C1` — no hardcoded produ
 
 ## Known Limitations
 
+- **Windows platform scope:** Windows 11 x64 is supported; Windows 10 22H2 is best-effort. Windows ARM64 and macOS builds are not currently available.
+- **Windows signing:** Windows installers are not yet Authenticode-signed. Verify `SHA256SUMS.txt` with the minisign public key (and optionally the GitHub build provenance attestation) before running an installer.
 - **CodeQL:** GitHub CodeQL is disabled for this repository because its Java/Kotlin extractor does not yet support Kotlin 2.5.0; CI still runs the OSV dependency CVE scan, contract parity tests, and the Gradle/Android/Web quality checks.
 
 ## License

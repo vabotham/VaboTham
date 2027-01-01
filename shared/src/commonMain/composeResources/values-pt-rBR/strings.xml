@@ -443,7 +443,9 @@
     <string name="undo_label_delete_card">Excluir &quot;%1$s&quot;</string>
     <string name="auth_session_expired">Sessão expirada. Entre novamente.</string>
     <string name="auth_not_configured">O login não está configurado nesta versão do VaboTham.</string>
-    <string name="auth_keyring_unavailable">O utilitário de chaveiro da área de trabalho (secret-tool) está ausente ou bloqueado. Instale libsecret-tools (Debian/Ubuntu) ou libsecret (Arch/Fedora) e desbloqueie seu chaveiro para entrar.</string>
+    <string name="auth_keyring_unavailable">O chaveiro do sistema ou gerenciador de credenciais está ausente ou bloqueado. Desbloqueie-o e tente entrar novamente.</string>
+    <string name="auth_keyring_unavailable_linux">O chaveiro do sistema está ausente ou bloqueado. No Debian/Ubuntu instale libsecret-tools, ou no Arch/Fedora instale libsecret, depois desbloqueie seu chaveiro e tente entrar novamente.</string>
+    <string name="auth_uri_handler_unavailable">O VaboTham não conseguiu registrar o manipulador do link de login (vabotham://). Registre o protocolo vabotham:// para o VaboTham nas Configurações do Windows ou reinstale o aplicativo e tente novamente.</string>
     <string name="auth_session_not_started">Seu login expirou. Tente novamente.</string>
     <string name="auth_invalid_callback">Não foi possível concluir o login. Tente novamente.</string>
     <string name="auth_state_mismatch">Não foi possível verificar seu login. Comece novamente.</string>
@@ -605,6 +607,8 @@
     <string name="ui_choose_color_background">Escolher cor e fundo</string>
     <string name="ui_choose_emoji">Escolher emoji</string>
     <string name="ui_use_color_dot">Usar ponto de cor</string>
+    <string name="instance_unresponsive_title">O VaboTham já está em execução</string>
+    <string name="instance_unresponsive_body">O VaboTham já está em execução, mas não está respondendo. Feche o processo existente do VaboTham e tente novamente.</string>
     <string name="tray_show">Mostrar VaboTham</string>
     <string name="tray_agenda">Agenda</string>
     <string name="tray_agenda_count">Agenda (%1$d)</string>

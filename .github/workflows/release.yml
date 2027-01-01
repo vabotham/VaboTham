@@ -1,7 +1,8 @@
 name: Release
 
-# Builds and verifies signed Android (APK) and Linux Desktop (.tar.gz, .deb, .rpm, Arch .pkg.tar.zst)
-# artifacts on ubuntu-24.04.
+# Builds and verifies signed Android (APK), Linux Desktop (.tar.gz, .deb, .rpm, Arch .pkg.tar.zst),
+# and Windows Desktop (.msi, .exe) artifacts. Publishing requires minisign-signed SHA256SUMS.txt plus
+# GitHub build provenance attestations and uses a draft-first, no-overwrite release flow.
 # Strict SemVer tags (vX.Y.Z) trigger automatic releases; historical v0.1.x-preview tags are intentionally
 # excluded from push triggers and can be built via workflow_dispatch from main if ever needed.
 on:
@@ -11,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       create_release:
-        description: Publish or update the GitHub Release (requires running from main)
+        description: Publish the GitHub Release (requires running from main)
         type: boolean
         default: false
 
@@ -391,25 +392,169 @@ jobs:
           path: release-assets/*
           if-no-files-found: error
 
+  windows-release:
+    name: Windows Desktop Release (MSI/EXE)
+    runs-on: windows-2025
+    timeout-minutes: 45
+    needs: [verify]
+    environment: release
+    outputs:
+      version_name: ${{ steps.version.outputs.version_name }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Guard manual dispatch ref before publishing
+        if: github.event_name == 'workflow_dispatch' && inputs.create_release && github.ref != 'refs/heads/main'
+        run: |
+          echo "Publishing a release via workflow_dispatch is only permitted from refs/heads/main (got ${GITHUB_REF})." >&2
+          exit 1
+
+      - name: Checkout repository (SHA-256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          AUTH="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+            fetch --no-tags --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse --show-object-format)" = "sha256"
+
+      - name: Validate version.properties, PKGBUILD, and tag parity
+        id: version
+        run: |
+          VERSION_NAME="$(grep -E '^VERSION_NAME=' version.properties | head -n1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+          PKGBUILD_VER="$(grep -E '^pkgver=' packaging/arch/PKGBUILD | head -n1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+          if [ -z "${VERSION_NAME}" ]; then
+            echo "Missing VERSION_NAME in version.properties" >&2
+            exit 1
+          fi
+          if [ "${PKGBUILD_VER}" != "${VERSION_NAME}" ]; then
+            echo "packaging/arch/PKGBUILD pkgver=${PKGBUILD_VER} does not match version.properties VERSION_NAME=${VERSION_NAME}" >&2
+            exit 1
+          fi
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "${VERSION_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match version.properties VERSION_NAME=${VERSION_NAME}" >&2
+            exit 1
+          fi
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify desktop production build config (DEV-C1)
+        env:
+          VABOTHAM_SERVER_URL: ${{ secrets.VABOTHAM_SERVER_URL || vars.VABOTHAM_SERVER_URL || secrets.VABOTHAM_API_BASE_URL || vars.VABOTHAM_API_BASE_URL }}
+          CLERK_ISSUER: ${{ secrets.CLERK_ISSUER || vars.CLERK_ISSUER }}
+          CLERK_CLIENT_ID: ${{ secrets.CLERK_CLIENT_ID || vars.CLERK_CLIENT_ID }}
+        run: |
+          missing=""
+          for key in VABOTHAM_SERVER_URL CLERK_ISSUER CLERK_CLIENT_ID; do
+            if [ -z "${!key:-}" ]; then
+              missing="${missing} ${key}"
+            fi
+          done
+          if [ -n "${missing}" ]; then
+            echo "Missing required Windows desktop release config:${missing}" >&2
+            exit 1
+          fi
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Pre-cache pinned WiX toolset
+        run: ./gradlew unzipWix --no-daemon --console=plain
+
+      - name: Build and verify Windows desktop MSI/EXE
+        env:
+          VABOTHAM_SERVER_URL: ${{ secrets.VABOTHAM_SERVER_URL || vars.VABOTHAM_SERVER_URL || secrets.VABOTHAM_API_BASE_URL || vars.VABOTHAM_API_BASE_URL }}
+          CLERK_ISSUER: ${{ secrets.CLERK_ISSUER || vars.CLERK_ISSUER }}
+          CLERK_CLIENT_ID: ${{ secrets.CLERK_CLIENT_ID || vars.CLERK_CLIENT_ID }}
+          CLERK_ACCOUNT_PORTAL_URL: ${{ secrets.CLERK_ACCOUNT_PORTAL_URL || vars.CLERK_ACCOUNT_PORTAL_URL || secrets.VABOTHAM_ACCOUNT_PORTAL_URL || vars.VABOTHAM_ACCOUNT_PORTAL_URL }}
+          VABOTHAM_REQUIRE_PROD: "true"
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          ./gradlew \
+            :app:desktopApp:createDistributable \
+            :app:desktopApp:packageMsi \
+            :app:desktopApp:packageExe \
+            --no-daemon --console=plain
+          APP=app/desktopApp/build/compose/binaries/main/app/VaboTham
+          test -f "$APP/VaboTham.exe"
+          for f in LICENSE NOTICE OFL-1.1.txt UNICODE-3.0.txt; do
+            test -f "$APP/app/resources/$f" || {
+              echo "Missing packaged resource $f at $APP/app/resources/$f" >&2
+              exit 1
+            }
+            echo "Packaged resource: $APP/app/resources/$f"
+          done
+          test -d "$APP/runtime/legal/java.base"
+          cmp -s LICENSE packaging/windows/LICENSE.txt || {
+            echo "packaging/windows/LICENSE.txt must match LICENSE" >&2
+            exit 1
+          }
+          grep -F '"net.java.dev.jna:jna"' \
+            shared/build/generated/ossLicenses/kotlin/com/vabotham/shared/licenses/OssLicenses.kt >/dev/null
+          MSI="$(find app/desktopApp/build/compose/binaries/main/msi -maxdepth 1 -type f -name '*.msi' | head -n1)"
+          EXE="$(find app/desktopApp/build/compose/binaries/main/exe -maxdepth 1 -type f -name '*.exe' | head -n1)"
+          test -n "$MSI"
+          test -n "$EXE"
+          test -s "$MSI"
+          test -s "$EXE"
+          mkdir -p release-assets
+          cp "$MSI" "release-assets/vabotham-${VERSION_NAME}-windows-x86_64.msi"
+          cp "$EXE" "release-assets/vabotham-${VERSION_NAME}-windows-x86_64.exe"
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-release-assets
+          path: release-assets/*
+          if-no-files-found: error
+
   publish-release:
     name: Publish GitHub Release
-    needs: [verify, android-release, linux-release]
+    needs: [verify, android-release, linux-release, windows-release]
     if: github.event_name == 'push' || (inputs.create_release && github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
+    environment: release
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
-      - name: Download Android and Linux artifacts
+      - name: Checkout repository (SHA-256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          AUTH="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+            fetch --no-tags --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse --show-object-format)" = "sha256"
+
+      - name: Download Android, Linux, and Windows artifacts
         uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
 
-      - name: Verify target tag and publish GitHub Release
+      - name: Prepare deterministic checksums and minisign signature
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION_NAME: ${{ needs.android-release.outputs.version_name }}
+          VERSION_NAME: ${{ needs.windows-release.outputs.version_name }}
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+          MINISIGN_SECRET_KEY_PASSWORD: ${{ secrets.MINISIGN_SECRET_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           TAG="v${VERSION_NAME}"
           if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
             EXISTING_TAG_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TAG}" --jq '.sha')"
@@ -418,15 +563,177 @@ jobs:
               exit 1
             fi
           fi
+          releases_json="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            | jq -s --arg tag "${TAG}" 'add // [] | map(select(.tag_name == $tag))')"
+          if printf '%s' "${releases_json}" | jq -e 'any(.[]; .draft != true)' >/dev/null 2>&1; then
+            echo "Refusing to modify existing published release ${TAG}; create a new version/tag instead." >&2
+            exit 1
+          fi
+          if [ -z "${MINISIGN_SECRET_KEY:-}" ]; then
+            echo "Missing MINISIGN_SECRET_KEY in the protected release environment." >&2
+            exit 1
+          fi
+          if [ ! -f tools/release/vabotham-minisign.pub ]; then
+            echo "Missing tools/release/vabotham-minisign.pub" >&2
+            exit 1
+          fi
 
           cd artifacts
-          sha256sum -- * > SHA256SUMS.txt
-          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" ./* --repo "${GITHUB_REPOSITORY}" --clobber
-          else
-            gh release create "${TAG}" ./* \
-              --repo "${GITHUB_REPOSITORY}" \
-              --target "${GITHUB_SHA}" \
-              --title "VaboTham ${TAG}" \
-              --generate-notes
+          for required in \
+            "vabotham-android-${VERSION_NAME}.apk" \
+            "vabotham-${VERSION_NAME}-linux-x86_64.deb" \
+            "vabotham-${VERSION_NAME}-linux-x86_64.rpm" \
+            "vabotham-${VERSION_NAME}-linux-x86_64.tar.gz" \
+            "vabotham-${VERSION_NAME}-windows-x86_64.exe" \
+            "vabotham-${VERSION_NAME}-windows-x86_64.msi"; do
+            if [ ! -f "${required}" ]; then
+              echo "Missing release artifact: ${required}" >&2
+              exit 1
+            fi
+          done
+          arch_pkgs=($(find . -maxdepth 1 -type f -name "vabotham-${VERSION_NAME}-*.pkg.tar.zst" ! -name "*-debug-*" -printf '%f\n'))
+          if [ "${#arch_pkgs[@]}" -ne 1 ]; then
+            echo "Expected exactly one Arch package, found: ${arch_pkgs[*]:-none}" >&2
+            exit 1
           fi
+          # Stable aliases resolve through GitHub's releases/latest/download URLs used by /download.
+          cp "vabotham-android-${VERSION_NAME}.apk" "vabotham-android.apk"
+          cp "vabotham-${VERSION_NAME}-linux-x86_64.deb" "vabotham-linux-x86_64.deb"
+          cp "vabotham-${VERSION_NAME}-linux-x86_64.rpm" "vabotham-linux-x86_64.rpm"
+          cp "vabotham-${VERSION_NAME}-linux-x86_64.tar.gz" "vabotham-linux-x86_64.tar.gz"
+          cp "${arch_pkgs[0]}" "vabotham-linux-x86_64.pkg.tar.zst"
+          cp "vabotham-${VERSION_NAME}-windows-x86_64.exe" "vabotham-windows-x86_64.exe"
+          cp "vabotham-${VERSION_NAME}-windows-x86_64.msi" "vabotham-windows-x86_64.msi"
+          find . -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort > "${RUNNER_TEMP}/actual-files.txt"
+          expected="${RUNNER_TEMP}/expected-files.txt"
+          cat > "${expected}" <<EOF
+          vabotham-android-${VERSION_NAME}.apk
+          vabotham-android.apk
+          vabotham-${VERSION_NAME}-linux-x86_64.deb
+          vabotham-linux-x86_64.deb
+          vabotham-${VERSION_NAME}-linux-x86_64.rpm
+          vabotham-linux-x86_64.rpm
+          vabotham-${VERSION_NAME}-linux-x86_64.tar.gz
+          vabotham-linux-x86_64.tar.gz
+          vabotham-linux-x86_64.pkg.tar.zst
+          vabotham-${VERSION_NAME}-windows-x86_64.exe
+          vabotham-windows-x86_64.exe
+          vabotham-${VERSION_NAME}-windows-x86_64.msi
+          vabotham-windows-x86_64.msi
+          EOF
+          sed -i 's/^ *//' "${expected}"
+          printf '%s\n' "${arch_pkgs[0]}" >> "${expected}"
+          LC_ALL=C sort -o "${expected}" "${expected}"
+          if ! diff -u "${expected}" "${RUNNER_TEMP}/actual-files.txt"; then
+            echo "Downloaded release asset set does not match expected set." >&2
+            exit 1
+          fi
+          while IFS= read -r file; do
+            sha256sum "$file"
+          done < "${RUNNER_TEMP}/actual-files.txt" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt >/dev/null
+          cp "${RUNNER_TEMP}/actual-files.txt" "${RUNNER_TEMP}/release-file-names.txt"
+          printf 'SHA256SUMS.txt\nSHA256SUMS.txt.minisig\n' >> "${RUNNER_TEMP}/release-file-names.txt"
+          LC_ALL=C sort -o "${RUNNER_TEMP}/release-file-names.txt" "${RUNNER_TEMP}/release-file-names.txt"
+          cd ..
+
+          # Install pinned minisign 2.0.1 (Ed25519-capable) and verify its checksum/version.
+          MINISIGN_DIR="${RUNNER_TEMP}/minisign-bin"
+          mkdir -p "${MINISIGN_DIR}"
+          MINISIGN_TARBALL="${RUNNER_TEMP}/minisign-2.0.1-linux.tar.gz"
+          curl -fsSL -o "${MINISIGN_TARBALL}" \
+            "https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-linux.tar.gz"
+          echo "a6e6f0eb5affcd13b730fcd04acc0537c9260ef03eee0b510af2c35255c4273d  ${MINISIGN_TARBALL}" | sha256sum -c -
+          tar -xzf "${MINISIGN_TARBALL}" -C "${MINISIGN_DIR}"
+          MINISIGN="${MINISIGN_DIR}/minisign-linux/x86_64/minisign"
+          chmod +x "${MINISIGN}"
+          CLIENT_VERSION="$("${MINISIGN}" -v 2>&1)"
+          echo "${CLIENT_VERSION}"
+          if ! printf '%s\n' "${CLIENT_VERSION}" | grep -q "minisign 2.0.1"; then
+            echo "Unexpected minisign version: ${CLIENT_VERSION}" >&2
+            exit 1
+          fi
+
+          KEY_FILE="${RUNNER_TEMP}/vabotham-minisign.key"
+          umask 077
+          printf '%s' "${MINISIGN_SECRET_KEY}" > "${KEY_FILE}"
+          if [ -n "$(tail -c 1 "${KEY_FILE}")" ]; then
+            printf '\n' >> "${KEY_FILE}"
+          fi
+          if [ -n "${MINISIGN_SECRET_KEY_PASSWORD:-}" ]; then
+            printf '%s\n' "${MINISIGN_SECRET_KEY_PASSWORD}" | timeout 30s \
+              "${MINISIGN}" -S -s "${KEY_FILE}" -m artifacts/SHA256SUMS.txt -x artifacts/SHA256SUMS.txt.minisig
+          else
+            timeout 30s "${MINISIGN}" -S -s "${KEY_FILE}" -m artifacts/SHA256SUMS.txt -x artifacts/SHA256SUMS.txt.minisig
+          fi
+          "${MINISIGN}" -V -m artifacts/SHA256SUMS.txt -p tools/release/vabotham-minisign.pub -x artifacts/SHA256SUMS.txt.minisig
+          (cd artifacts && sha256sum -c SHA256SUMS.txt >/dev/null)
+
+      - name: Clean temporary minisign key
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/vabotham-minisign.key"
+
+      - name: Attest release artifacts (GitHub build provenance)
+        uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: artifacts/*
+
+      - name: Verify provenance attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(artifacts/*)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No release artifacts to verify." >&2
+            exit 1
+          fi
+          for file in "${files[@]}"; do
+            gh attestation verify "${file}" --repo "${GITHUB_REPOSITORY}" >/dev/null
+          done
+
+      - name: Publish draft-first GitHub Release (no overwrite)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ needs.windows-release.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          TAG="v${VERSION_NAME}"
+          releases_json="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            | jq -s --arg tag "${TAG}" 'add // [] | map(select(.tag_name == $tag))')"
+          if printf '%s' "${releases_json}" | jq -e 'any(.[]; .draft != true)' >/dev/null 2>&1; then
+            echo "Refusing to modify existing published release ${TAG}; create a new version/tag instead." >&2
+            exit 1
+          fi
+          while IFS= read -r release_id; do
+            if [ -z "${release_id}" ]; then
+              continue
+            fi
+            echo "Deleting stale draft release ${TAG} (${release_id}) from a failed prior attempt."
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/${release_id}"
+          done < <(printf '%s' "${releases_json}" | jq -r '.[] | select(.draft == true) | .id')
+          if [ -z "${RUNNER_TEMP:-}" ] || [ ! -f "${RUNNER_TEMP}/release-file-names.txt" ]; then
+            echo "Missing prepared release manifest list." >&2
+            exit 1
+          fi
+          gh release create "${TAG}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --target "${GITHUB_SHA}" \
+            --title "VaboTham ${TAG}" \
+            --generate-notes \
+            --draft
+          (cd artifacts && gh release upload "${TAG}" ./* --repo "${GITHUB_REPOSITORY}")
+          MINISIGN="${RUNNER_TEMP}/minisign-bin/minisign-linux/x86_64/minisign"
+          "${MINISIGN}" -V -m artifacts/SHA256SUMS.txt -p tools/release/vabotham-minisign.pub -x artifacts/SHA256SUMS.txt.minisig
+          (cd artifacts && sha256sum -c SHA256SUMS.txt >/dev/null)
+          releases_json="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            | jq -s --arg tag "${TAG}" 'add // [] | map(select(.tag_name == $tag))')"
+          if ! printf '%s' "${releases_json}" | jq -e 'any(.[]; .draft == true)' >/dev/null 2>&1; then
+            echo "Draft release ${TAG} was not found after upload." >&2
+            exit 1
+          fi
+          printf '%s' "${releases_json}" | jq -r 'map(select(.draft == true)) | first | .assets[].name' \
+            | LC_ALL=C sort > "${RUNNER_TEMP}/draft-assets.txt"
+          diff -u "${RUNNER_TEMP}/release-file-names.txt" "${RUNNER_TEMP}/draft-assets.txt"
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --draft=false

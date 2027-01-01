@@ -35,15 +35,23 @@ import com.vabotham.shared.diagnostics.ClientDiagnostics
 import com.vabotham.shared.i18n.SupportedLocales
 import com.vabotham.shared.i18n.TrayCopy
 import com.vabotham.shared.i18n.loadTrayCopy
+import com.vabotham.shared.i18n.StartupWarningCopy
+import com.vabotham.shared.i18n.loadInstanceUnresponsiveCopy
 import com.vabotham.shared.platform.DesktopClerkAuth
-import com.vabotham.shared.platform.appNotificationsEnabled
 import com.vabotham.shared.platform.DesktopConfig
+import com.vabotham.shared.platform.DesktopNotifier
+import com.vabotham.shared.platform.DesktopOs
 import com.vabotham.shared.platform.DesktopPlatformActions
 import com.vabotham.shared.platform.DesktopPlatformHooks
 import com.vabotham.shared.platform.DesktopPrefs
+import com.vabotham.shared.platform.LinuxDesktopNotifier
 import com.vabotham.shared.platform.LocalPlatformActions
-import com.vabotham.shared.platform.bindAppConsentOwner
 import com.vabotham.shared.platform.SingleInstance
+import com.vabotham.shared.platform.SingleInstanceOutcome
+import com.vabotham.shared.platform.UriRegistrationResult
+import com.vabotham.shared.platform.appNotificationsEnabled
+import com.vabotham.shared.platform.bindAppConsentOwner
+import com.vabotham.shared.platform.defaultSecretStore
 import com.vabotham.shared.state.BoardController
 import com.vabotham.shared.state.ThemeMode
 import com.vabotham.shared.ui.screens.DesktopWorkspaceScreen
@@ -57,47 +65,112 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.awt.Dimension
 import java.awt.Frame
+import java.awt.GraphicsEnvironment
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
+import kotlin.system.exitProcess
+
+private fun showUnresponsiveInstanceWarning(os: DesktopOs) {
+    try {
+        val prefs = DesktopPrefs(os = os)
+        val savedLanguage = prefs.loadLanguageTag()?.takeIf { SupportedLocales.contains(it) }
+        if (savedLanguage != null) {
+            Locale.setDefault(Locale.forLanguageTag(savedLanguage))
+        }
+    } catch (_: Exception) {
+    }
+    val copy = try {
+        runBlocking { loadInstanceUnresponsiveCopy() }
+    } catch (_: Exception) {
+        StartupWarningCopy(
+            title = "VaboTham",
+            body = "VaboTham is already running but not responding. Close the existing VaboTham process and try again.",
+        )
+    }
+    System.err.println("${copy.title}: ${copy.body}")
+    if (GraphicsEnvironment.isHeadless()) return
+    try {
+        SwingUtilities.invokeAndWait {
+            JOptionPane.showMessageDialog(null, copy.body, copy.title, JOptionPane.WARNING_MESSAGE)
+        }
+    } catch (_: Exception) {
+    }
+}
 
 fun main(args: Array<String>) {
     val startupDeepLink = args.firstOrNull { it.startsWith("vabotham://") }
-    val singleInstance = SingleInstance()
-    if (singleInstance.tryForward(startupDeepLink)) return
+    val os = DesktopOs.detect()
+    if (os == DesktopOs.Windows && args.contains(WindowsDesktopCleanup.ARG)) {
+        val cleanupResult = SingleInstance(os = os).withPrimaryLock {
+            WindowsDesktopCleanup.cleanup(preserveLockFile = true)
+        }
+        if (cleanupResult == null) {
+            System.err.println("Close VaboTham before running --cleanup-user-data.")
+            exitProcess(1)
+        }
+        exitProcess(if (cleanupResult) 0 else 1)
+    }
+    val singleInstance = SingleInstance(os = os)
+    when (singleInstance.launch(startupDeepLink)) {
+        SingleInstanceOutcome.Forwarded -> return
+        SingleInstanceOutcome.ExistingInstanceUnresponsive -> {
+            showUnresponsiveInstanceWarning(os)
+            exitProcess(1)
+        }
+        SingleInstanceOutcome.Primary -> Unit
+    }
     val windowIcons = WindowIcon.loadImages()
 
     // Preserve pre-consent notification behavior before first-run diagnostics/cache files exist.
-    val prefs = DesktopPrefs()
+    val prefs = DesktopPrefs(os = os)
     prefs.migrateLegacyNotificationConsentIfNeeded()
     ClientDiagnostics.init(DesktopBuildConfig.APP_VERSION)
     ClientDiagnostics.installUncaughtHandlers()
-    val config = DesktopConfig.load(buildDefaults = DesktopBuildConfig.toDesktopDefaults())
+    val config = DesktopConfig.load(buildDefaults = DesktopBuildConfig.toDesktopDefaults(), os = os)
     val systemLocaleTag = Locale.getDefault().toLanguageTag()
     val initialLanguageTag = prefs.loadLanguageTag()?.takeIf { SupportedLocales.contains(it) }
     try {
         Locale.setDefault(Locale.forLanguageTag(initialLanguageTag ?: systemLocaleTag))
     } catch (_: Exception) {
     }
-    val auth = DesktopClerkAuth(config)
-    val actions = DesktopPlatformActions.default()
-    val hooks = DesktopPlatformHooks()
+    val trayNotifier = TrayDesktopNotifier()
+    val notifier: DesktopNotifier = if (os == DesktopOs.Windows) trayNotifier else LinuxDesktopNotifier
+    val uriHandlerCheck: () -> UriRegistrationResult = if (os == DesktopOs.Windows) {
+        { WindowsDesktopIntegration.ensureUriHandlerRegistered() }
+    } else {
+        { UriRegistrationResult.Registered }
+    }
+    val auth = DesktopClerkAuth(
+        config = config,
+        secretStore = defaultSecretStore(os),
+        os = os,
+        preSignInUriCheck = uriHandlerCheck,
+    )
+    val actions = DesktopPlatformActions.default(os, notifier)
+    val hooks = DesktopPlatformHooks(notifier = { title, body, critical -> notifier.notify(title, body, critical) })
     val repository = RemoteApiClient(
         baseUrl = config.serverUrl,
         tokenProvider = auth,
-        clientPlatform = "linux_desktop",
+        clientPlatform = if (os == DesktopOs.Windows) "windows_desktop" else "linux_desktop",
         appVersion = DesktopBuildConfig.APP_VERSION,
         acceptLanguageProvider = { Locale.getDefault().toLanguageTag() },
     )
     val controller = BoardController(repository, hooks)
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + ClientDiagnostics.coroutineExceptionHandler)
-    LinuxDesktopIntegration.ensureUriHandlerRegisteredAsync(appScope)
+    if (os == DesktopOs.Windows) {
+        WindowsDesktopIntegration.ensureUriHandlerRegisteredAsync(appScope)
+    } else {
+        LinuxDesktopIntegration.ensureUriHandlerRegisteredAsync(appScope)
+    }
 
     val restoreWindowRef = AtomicReference<() -> Unit>({})
     val server = singleInstance.listen { message ->
@@ -146,10 +219,8 @@ fun main(args: Array<String>) {
                         server?.close()
                     } catch (_: Exception) {
                     }
-                    try {
-                        singleInstance.socketPath.delete()
-                    } catch (_: Exception) {
-                    }
+                    singleInstance.cleanup()
+                    trayNotifier.controller = null
                     exitApplication()
                 }
             }
@@ -176,7 +247,10 @@ fun main(args: Array<String>) {
                     }
                 },
                 onQuit = { SwingUtilities.invokeLater { quitApp() } },
-            ).also { trayRef.set(it) }
+            ).also {
+                trayRef.set(it)
+                trayNotifier.controller = it
+            }
         }
 
         LaunchedEffect(languageTag) {
@@ -280,7 +354,7 @@ fun main(args: Array<String>) {
                             if (!prefs.loadTrayHintShown()) {
                                 prefs.saveTrayHintShown(true)
                                 if (appNotificationsEnabled()) {
-                                    DesktopPlatformHooks.notifySend(hintCopy.runningHintTitle, hintCopy.runningHintBody)
+                                    notifier.notify(hintCopy.runningHintTitle, hintCopy.runningHintBody, false)
                                 }
                             }
                         }

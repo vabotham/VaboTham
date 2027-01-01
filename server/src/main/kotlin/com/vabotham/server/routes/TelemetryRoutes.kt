@@ -55,8 +55,8 @@ private fun optionalText(body: JsonObject, field: String, maxBytes: Int): String
 
 private fun parseTelemetryEvent(obj: JsonObject): CleanTelemetryEvent {
     val platform = requireText(obj, "platform", 24)
-    if (platform != "android" && platform != "linux_desktop" && platform != "web") {
-        throw ApiException.validation("platform must be android, linux_desktop, or web")
+    if (platform != "android" && platform != "linux_desktop" && platform != "windows_desktop" && platform != "web") {
+        throw ApiException.validation("platform must be android, linux_desktop, windows_desktop, or web")
     }
     val appVersion = requireText(obj, "app_version", 32).trim()
     if (appVersion.isEmpty()) throw ApiException.validation("app_version cannot be empty")

@@ -74,6 +74,8 @@ kotlin {
         }
         getByName("desktopMain").dependencies {
             implementation(libs.ktor.client.cio)
+            implementation(libs.jna)
+            implementation(libs.jna.platform)
         }
         getByName("wasmJsMain").dependencies {
             implementation(libs.ktor.client.js)

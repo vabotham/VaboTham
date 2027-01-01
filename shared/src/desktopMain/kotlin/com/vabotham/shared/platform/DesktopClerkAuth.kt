@@ -19,13 +19,12 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonPrimitive
-import java.awt.Desktop
-import java.net.URI
 import java.net.URLEncoder
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.io.File
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermission
 import java.security.MessageDigest
@@ -36,20 +35,18 @@ import kotlin.coroutines.coroutineContext
 
 class DesktopClerkAuth(
     private val config: DesktopConfig,
-    private val secretStore: SecretStore = SecretToolStore,
+    secretStore: SecretStore? = null,
     private val stateDirOverride: File? = null,
-    private val openBrowser: (String) -> Unit = { url ->
-        try {
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(URI.create(url))
-            } else {
-                ProcessBuilder("xdg-open", url).start()
-            }
-        } catch (_: Exception) {
-            try { ProcessBuilder("xdg-open", url).start() } catch (_: Exception) {}
-        }
-    },
+    openBrowser: ((String) -> Unit)? = null,
+    private val os: DesktopOs = DesktopOs.detect(),
+    private val env: Map<String, String> = System.getenv(),
+    private val userHome: String = System.getProperty("user.home", ""),
+    private val preSignInUriCheck: () -> UriRegistrationResult = { UriRegistrationResult.Registered },
 ) : AuthSession {
+    private val secretStore: SecretStore = secretStore ?: defaultSecretStore(os)
+    private val openBrowser: (String) -> Unit = openBrowser ?: { url ->
+        openExternalUrl(url, os)
+    }
     private data class PkceSession(val verifier: String, val challenge: String, val state: String)
 
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
@@ -67,12 +64,7 @@ class DesktopClerkAuth(
     private val signInInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private val stateDir: File by lazy {
-        stateDirOverride ?: run {
-            val env = System.getenv()
-            val base = env["XDG_STATE_HOME"]?.takeIf { it.isNotBlank() }
-                ?: (env["HOME"]?.let { "$it/.local/state" } ?: System.getProperty("java.io.tmpdir"))
-            File(base, "vabotham").also { it.mkdirs() }
-        }
+        stateDirOverride ?: DesktopPaths(os, env, userHome).stateDir.also { it.mkdirs() }
     }
     private val pendingFile: File get() = File(stateDir, "pkce-pending.properties")
 
@@ -82,16 +74,18 @@ class DesktopClerkAuth(
             pendingFile.writeText(
                 "verifier=${session.verifier}\nstate=${session.state}\ncreated_at=${System.currentTimeMillis()}\n",
             )
-            try {
-                Files.setPosixFilePermissions(
-                    pendingFile.toPath(),
-                    setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
-                )
-            } catch (_: Exception) {
-                pendingFile.setReadable(false, false)
-                pendingFile.setWritable(false, false)
-                pendingFile.setReadable(true, true)
-                pendingFile.setWritable(true, true)
+            if (os == DesktopOs.Linux) {
+                try {
+                    Files.setPosixFilePermissions(
+                        pendingFile.toPath(),
+                        setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE),
+                    )
+                } catch (_: Exception) {
+                    pendingFile.setReadable(false, false)
+                    pendingFile.setWritable(false, false)
+                    pendingFile.setReadable(true, true)
+                    pendingFile.setWritable(true, true)
+                }
             }
         } catch (_: Exception) {
         }
@@ -168,17 +162,34 @@ class DesktopClerkAuth(
     private fun emailFromToken(token: String?): String =
         jwtOrNull(token)?.let { emailFromClaims(decodeClaims(it)) }.orEmpty()
 
-    private fun storedEmail(): String = secretStore.lookup("user_email")?.trim().orEmpty()
+    private fun keyringUnavailableError(): UiMessage =
+        if (os == DesktopOs.Linux) {
+            uiMessage(UiMessageKey.AuthKeyringUnavailableLinux)
+        } else {
+            uiMessage(UiMessageKey.AuthKeyringUnavailable)
+        }
+
+    private fun storedEmail(): String =
+        (secretStore.read("user_email") as? SecretReadResult.Found)?.value?.trim().orEmpty()
 
     private fun persistEmail(email: String) {
         val clean = email.trim()
         if (clean.isNotEmpty()) secretStore.store("user_email", clean)
     }
 
-    private fun clearStoredAuthSecrets() {
-        secretStore.clear("access_token")
-        secretStore.clear("refresh_token")
-        secretStore.clear("user_email")
+    private fun clearSecretWithRetry(key: String): Boolean {
+        repeat(2) {
+            if (secretStore.clear(key)) return true
+        }
+        return false
+    }
+
+    private fun clearStoredAuthSecrets(): Boolean {
+        var allCleared = true
+        for (key in listOf("access_token", "refresh_token", "user_email")) {
+            if (!clearSecretWithRetry(key)) allCleared = false
+        }
+        return allCleared
     }
 
     private fun signedInFromToken(token: String, fallbackEmail: String = ""): AuthState.SignedIn? {
@@ -228,8 +239,17 @@ class DesktopClerkAuth(
     }
 
     override suspend fun restoreSession() = withContext(Dispatchers.IO) {
-        val storedAccess = secretStore.lookup("access_token")
-        val storedRefresh = secretStore.lookup("refresh_token")
+        val accessResult = secretStore.read("access_token")
+        val refreshResult = secretStore.read("refresh_token")
+        if (accessResult is SecretReadResult.Unavailable || refreshResult is SecretReadResult.Unavailable) {
+            accessToken = null
+            refreshToken = null
+            _error.value = keyringUnavailableError()
+            _state.value = AuthState.SignedOut
+            return@withContext
+        }
+        val storedAccess = (accessResult as? SecretReadResult.Found)?.value
+        val storedRefresh = (refreshResult as? SecretReadResult.Found)?.value
         refreshToken = storedRefresh
         if (storedAccess != null && isJwtShape(storedAccess) && userIdFromToken(storedAccess).isNotEmpty()) {
             accessToken = storedAccess
@@ -249,8 +269,10 @@ class DesktopClerkAuth(
         accessToken = null
         if (refreshToken.isNullOrBlank()) {
             refreshToken = null
-            clearStoredAuthSecrets()
-            if (_error.value == null && (storedAccess != null || !storedRefresh.isNullOrBlank())) {
+            val cleared = clearStoredAuthSecrets()
+            if (!cleared) {
+                _error.value = keyringUnavailableError()
+            } else if (_error.value == null && (storedAccess != null || !storedRefresh.isNullOrBlank())) {
                 _error.value = uiMessage(UiMessageKey.AuthSessionExpired)
             }
         }
@@ -265,8 +287,22 @@ class DesktopClerkAuth(
                 _state.value = AuthState.SignedOut
                 return
             }
+            when (preSignInUriCheck()) {
+                UriRegistrationResult.Failed -> {
+                    _error.value = uiMessage(UiMessageKey.AuthUriHandlerUnavailable)
+                    _state.value = AuthState.SignedOut
+                    return
+                }
+                UriRegistrationResult.SkippedDevRun -> {
+                    System.err.println(
+                        "VaboTham dev run: vabotham:// URI handler was not registered; " +
+                            "register the launcher manually before testing browser sign-in.",
+                    )
+                }
+                UriRegistrationResult.Registered, UriRegistrationResult.AlreadyRegistered -> Unit
+            }
             if (!secretStore.isAvailable()) {
-                _error.value = uiMessage(UiMessageKey.AuthKeyringUnavailable)
+                _error.value = keyringUnavailableError()
                 _state.value = AuthState.SignedOut
                 return
             }
@@ -421,7 +457,7 @@ class DesktopClerkAuth(
                 accessToken = null
                 refreshToken = null
                 clearStoredAuthSecrets()
-                return Result.failure(AuthTokenFailure(uiMessage(UiMessageKey.AuthKeyringUnavailable)))
+                return Result.failure(AuthTokenFailure(keyringUnavailableError()))
             }
             accessToken = chosen
             persistEmail(emailFromToken(idToken).ifBlank { emailFromToken(access) })
@@ -430,7 +466,7 @@ class DesktopClerkAuth(
                     accessToken = null
                     refreshToken = null
                     clearStoredAuthSecrets()
-                    return Result.failure(AuthTokenFailure(uiMessage(UiMessageKey.AuthKeyringUnavailable)))
+                    return Result.failure(AuthTokenFailure(keyringUnavailableError()))
                 }
                 refreshToken = it
             }
@@ -468,14 +504,17 @@ class DesktopClerkAuth(
             onSuccess = { it },
             onFailure = { error ->
                 val keyringMessage = (error as? AuthTokenFailure)
-                    ?.takeIf { it.uiMessage == uiMessage(UiMessageKey.AuthKeyringUnavailable) }
+                    ?.takeIf { it.uiMessage == keyringUnavailableError() }
                     ?.uiMessage
                 if (keyringMessage != null || isAuthFailure(error)) {
                     accessToken = null
                     refreshToken = null
                     clearPending()
-                    clearStoredAuthSecrets()
-                    _error.value = keyringMessage ?: uiMessage(UiMessageKey.AuthSessionExpired)
+                    val cleared = clearStoredAuthSecrets()
+                    _error.value = keyringMessage ?: when {
+                        !cleared -> keyringUnavailableError()
+                        else -> uiMessage(UiMessageKey.AuthSessionExpired)
+                    }
                     _state.value = AuthState.SignedOut
                 }
                 null
@@ -501,8 +540,10 @@ class DesktopClerkAuth(
         if (refreshToken.isNullOrBlank()) {
             accessToken = null
             refreshToken = null
-            clearStoredAuthSecrets()
-            if (_state.value != AuthState.SignedOut || _error.value == null) {
+            val cleared = clearStoredAuthSecrets()
+            if (!cleared) {
+                _error.value = keyringUnavailableError()
+            } else if (_state.value != AuthState.SignedOut || _error.value == null) {
                 _error.value = uiMessage(UiMessageKey.AuthSessionExpired)
             }
             _state.value = AuthState.SignedOut
@@ -519,8 +560,8 @@ class DesktopClerkAuth(
         refreshToken = null
         pending = null
         clearPending()
-        clearStoredAuthSecrets()
-        _error.value = null
+        val cleared = clearStoredAuthSecrets()
+        _error.value = if (cleared) null else keyringUnavailableError()
         _state.value = AuthState.SignedOut
     }
 

@@ -4,7 +4,6 @@ import com.vabotham.core.Limits
 import com.vabotham.shared.i18n.loadFilePickerCopy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
-import java.awt.Desktop
 import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 import javax.swing.JFileChooser
@@ -12,11 +11,14 @@ import javax.swing.SwingUtilities
 import javax.swing.filechooser.FileNameExtensionFilter
 
 object DesktopPlatformActions {
-    fun default(): PlatformActions {
+    fun default(
+        os: DesktopOs = DesktopOs.detect(),
+        notifier: DesktopNotifier = LinuxDesktopNotifier,
+    ): PlatformActions {
         val saveEvents = MutableStateFlow(FileSaveEvent(0L, SaveFileResult.Cancelled))
         val saveIds = AtomicLong(0L)
         return PlatformActions(
-            openLink = ::openLink,
+            openLink = { rawUrl -> openExternalUrl(rawUrl, os) },
             pickFile = ::pickJsonFile,
             saveFile = { suggestedName, _mimeType, content ->
                 saveTextFile(suggestedName, content) { result ->
@@ -24,30 +26,19 @@ object DesktopPlatformActions {
                 }
             },
             fileSaveEvents = saveEvents,
-            notify = { title, body -> if (!appNotificationsEnabled()) false else DesktopPlatformHooks.notifySend(title, body) },
+            notify = { title, body ->
+                if (!appNotificationsEnabled()) false else notifier.notify(title, body, false)
+            },
             notifyWithResult = { title, body, onResult ->
                 Thread({
-                    val sent = appNotificationsEnabled() && DesktopPlatformHooks.notifySend(title, body)
+                    val sent = appNotificationsEnabled() && notifier.notify(title, body, false)
                     SwingUtilities.invokeLater { onResult(sent) }
                 }, "vabotham-test-notification").apply { isDaemon = true }.start()
             },
         )
     }
 
-    fun openLink(rawUrl: String) {
-        if (!rawUrl.startsWith("http://", ignoreCase = true) && !rawUrl.startsWith("https://", ignoreCase = true)) return
-        try {
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(java.net.URI.create(rawUrl))
-                return
-            }
-        } catch (_: Exception) {
-        }
-        try {
-            ProcessBuilder("xdg-open", rawUrl).start()
-        } catch (_: Exception) {
-        }
-    }
+    fun openLink(rawUrl: String) = openExternalUrl(rawUrl, DesktopOs.detect())
 
     private fun pickJsonFile(mime: String, onPicked: (String, ByteArray) -> Unit) {
         try {

@@ -443,7 +443,9 @@
     <string name="undo_label_delete_card">「%1$s」を削除</string>
     <string name="auth_session_expired">セッションの有効期限が切れました。もう一度ログインしてください。</string>
     <string name="auth_not_configured">このバージョンのVaboThamではログインが設定されていません。</string>
-    <string name="auth_keyring_unavailable">デスクトップのキーリング補助ツール（secret-tool）が見つからないかロックされています。ログインするには libsecret-tools（Debian/Ubuntu）または libsecret（Arch/Fedora）をインストールし、キーリングのロックを解除してください。</string>
+    <string name="auth_keyring_unavailable">システムのキーリングまたは資格情報マネージャーが見つからないかロックされています。ロックを解除してから再度サインインしてください。</string>
+    <string name="auth_keyring_unavailable_linux">システムのキーリングが見つからないかロックされています。Debian/Ubuntu では libsecret-tools、Arch/Fedora では libsecret をインストールしてからキーリングのロックを解除し、再度サインインしてください。</string>
+    <string name="auth_uri_handler_unavailable">VaboTham はサインイン用リンク ハンドラー（vabotham://）を登録できませんでした。Windows の設定で VaboTham の vabotham:// プロトコルを登録するか、アプリを再インストールしてから再度お試しください。</string>
     <string name="auth_session_not_started">ログインがタイムアウトしました。もう一度お試しください。</string>
     <string name="auth_invalid_callback">ログインを完了できませんでした。もう一度お試しください。</string>
     <string name="auth_state_mismatch">ログインを確認できませんでした。最初からやり直してください。</string>
@@ -605,6 +607,8 @@
     <string name="ui_choose_color_background">色と背景を選ぶ</string>
     <string name="ui_choose_emoji">絵文字を選ぶ</string>
     <string name="ui_use_color_dot">カラードットを使う</string>
+    <string name="instance_unresponsive_title">VaboTham はすでに実行中です</string>
+    <string name="instance_unresponsive_body">VaboTham はすでに実行中ですが応答していません。既存の VaboTham プロセスを閉じてから再度お試しください。</string>
     <string name="tray_show">VaboTham を表示</string>
     <string name="tray_agenda">予定</string>
     <string name="tray_agenda_count">予定 (%1$d)</string>

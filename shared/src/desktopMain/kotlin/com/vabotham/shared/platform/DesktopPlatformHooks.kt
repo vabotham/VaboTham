@@ -8,11 +8,21 @@ import com.vabotham.shared.state.PlatformHooks
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.TimeUnit
 
-/** Linux desktop notifications via notify-send; in-app banners are always shown by the controller. */
+/** Desktop notifications via the injected OS notifier; in-app banners are always shown by the controller. */
 class DesktopPlatformHooks(
     private val notificationsEnabled: () -> Boolean = { appNotificationsEnabled() },
-    private val notifier: (title: String, body: String, critical: Boolean) -> Unit = ::notifySend,
+    private val notifier: (title: String, body: String, critical: Boolean) -> Unit =
+        { title, body, critical -> LinuxDesktopNotifier.notify(title, body, critical) },
 ) : PlatformHooks {
+    constructor(notifier: DesktopNotifier) : this(
+        { appNotificationsEnabled() },
+        { title, body, critical -> notifier.notify(title, body, critical) },
+    )
+
+    constructor(notificationsEnabled: () -> Boolean, notifier: DesktopNotifier) : this(
+        notificationsEnabled,
+        { title, body, critical -> notifier.notify(title, body, critical) },
+    )
     private fun copyOrNull(): AppNotificationCopy? =
         when (val result = runBlocking { loadAppNotificationCopyResult() }) {
             is NotificationCopyResult.Loaded -> result.copy

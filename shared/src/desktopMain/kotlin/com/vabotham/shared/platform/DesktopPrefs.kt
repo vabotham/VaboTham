@@ -4,16 +4,15 @@ import com.vabotham.shared.state.ThemeMode
 import java.io.File
 import java.util.Properties
 
-/** Local UI preferences in the XDG config directory (never auth tokens). */
+/** Local UI preferences in the OS config directory (never auth tokens). */
 class DesktopPrefs(
-    private val env: Map<String, String> = System.getenv(),
+    env: Map<String, String> = System.getenv(),
+    os: DesktopOs = DesktopOs.detect(),
+    userHome: String = System.getProperty("user.home", ""),
 ) {
-    private val configDir: File by lazy {
-        val xdg = env["XDG_CONFIG_HOME"]?.takeIf { it.isNotBlank() }
-            ?: (env["HOME"]?.let { "$it/.config" } ?: System.getProperty("user.home", ".") + "/.config")
-        File(xdg, "vabotham").also { it.mkdirs() }
-    }
-    private val prefsFile: File get() = File(configDir, "prefs.properties")
+    private val paths = DesktopPaths(os, env, userHome)
+    private val configDir: File by lazy { paths.configDir.also { it.mkdirs() } }
+    private val prefsFile: File get() = paths.prefsFile
 
     private fun <T> locked(block: () -> T): T = synchronized(IO_LOCK) { block() }
 
@@ -138,14 +137,10 @@ class DesktopPrefs(
         saveProps(props)
     }
 
-    private fun hasLegacyCacheData(): Boolean {
-        val base = env["XDG_CACHE_HOME"]?.takeIf { it.isNotBlank() }
-            ?: (env["HOME"]?.let { "$it/.cache" } ?: (System.getProperty("user.home", ".") + "/.cache"))
-        val root = File(base, "vabotham")
-        return File(root, "diagnostics/state.json").isFile ||
-            File(root, "cache").isDirectory ||
-            File(root, "logs/app.log").isFile
-    }
+    private fun hasLegacyCacheData(): Boolean =
+        paths.diagnosticsStateFile.isFile ||
+            paths.workspaceCacheDir.isDirectory ||
+            paths.logFile.isFile
 
     /** Binds device/legacy consent state to [ownerRef]; switching accounts resets consent. */
     fun bindConsentOwner(ownerRef: String): Boolean = locked {

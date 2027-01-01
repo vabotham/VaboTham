@@ -39,6 +39,7 @@ class DesktopConfigTest {
                     "CLERK_CLIENT_ID" to "client-123",
                     "CLERK_ACCOUNT_PORTAL_URL" to "https://accounts.custom.test/",
                 ),
+                os = DesktopOs.Linux,
             )
             assertEquals("https://api.vabotham.com", cfg.serverUrl)
             assertEquals("https://clerk.vabotham.com", cfg.clerkIssuer)
@@ -54,7 +55,7 @@ class DesktopConfigTest {
         val dir = Files.createTempDirectory("vabotham-config-missing-test").toFile()
         try {
             val err = assertFailsWith<IllegalStateException> {
-                DesktopConfig.load(mapOf("XDG_CONFIG_HOME" to dir.absolutePath))
+                DesktopConfig.load(mapOf("XDG_CONFIG_HOME" to dir.absolutePath), os = DesktopOs.Linux)
             }
             val msg = err.message.orEmpty()
             assertTrue(msg.contains("VABOTHAM_SERVER_URL"), msg)
@@ -80,6 +81,7 @@ class DesktopConfigTest {
             val fromDefaults = DesktopConfig.load(
                 env = mapOf("XDG_CONFIG_HOME" to dir.absolutePath),
                 buildDefaults = defaults,
+                os = DesktopOs.Linux,
             )
             assertEquals("https://api.vabotham.com", fromDefaults.serverUrl)
             assertEquals("https://clerk.vabotham.com", fromDefaults.clerkIssuer)
@@ -97,6 +99,7 @@ class DesktopConfigTest {
                     "VABOTHAM_SERVER_URL" to "https://env.example.test",
                 ),
                 buildDefaults = defaults,
+                os = DesktopOs.Linux,
             )
             assertEquals("https://env.example.test", overridden.serverUrl)
             assertEquals("file-client", overridden.clerkClientId)

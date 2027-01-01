@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | • Finalized **Concept 1** (`Folded Ribbon V-Check`) vector masters & PNG exports<br>• Wired live across Android, Linux Desktop, Web, and Clerk (see [`.llm/FEATURE.md`](../../.llm/FEATURE.md) §2) |
+| Status | • Finalized **Concept 1** (`Folded Ribbon V-Check`) vector masters & PNG exports<br>• Wired live across Android, Windows & Linux Desktop, Web, and Clerk (see [`.llm/FEATURE.md`](../../.llm/FEATURE.md) §2) |
 | Source of Truth | • SVGs in this directory are canonical; regenerate via `generate_brand_assets.py` |
 | Feature/Design Doc | • [`.llm/FEATURE.md`](../../.llm/FEATURE.md) §2 |
 
@@ -15,6 +15,7 @@
 | [`vabotham_mark_white.svg`](vabotham_mark_white.svg) | • SVG (`512×512` viewBox) | • Transparent | • Foreground mark for Android adaptive icon (scale into `66dp` safe zone) and Compose brand mark |
 | [`vabotham_logo_512.png`](vabotham_logo_512.png) | • PNG (`512×512` RGBA) | • Rounded squircle, transparent corners | • Clerk Dashboard **Logo**, marketing headers, GitHub/README badges |
 | [`vabotham_favicon_64.png`](vabotham_favicon_64.png) | • PNG (`64×64` RGBA) | • Rounded squircle, transparent corners | • Clerk Dashboard **Favicon**, web `<link rel="icon">` |
+| [`../../app/desktopApp/src/main/resources/vabotham.ico`](../../app/desktopApp/src/main/resources/vabotham.ico) | • ICO (multi-size `16, 24, 32, 48, 64, 128, 256`) | • Rounded squircle, transparent corners | • Windows MSI/EXE installer and launcher icon (generated from the rounded PNG master) |
 | [`vabotham_playstore_1024.png`](vabotham_playstore_1024.png) | • PNG (`1024×1024` RGB) | • Full-bleed opaque Indigo gradient (no alpha) | • High-res App Store–style master icon |
 | [`vabotham-play-icon-512.png`](vabotham-play-icon-512.png) | • PNG (`512×512` RGB) | • Full-bleed opaque Indigo gradient (no alpha) | • Google Play Console **App icon** |
 | [`vabotham-feature-graphic-1024x500.png`](vabotham-feature-graphic-1024x500.png) | • PNG (`1024×500` RGB) | • Dark hero canvas (`#0B0D12`) | • Google Play Console **Feature graphic** |
@@ -58,7 +59,8 @@
   - `python3 assets/brand/generate_brand_assets.py`
 - SVGs + PNG exports (requires `rsvg-convert`, optional `Pillow` for Play Store RGB flattening):
   - `python3 assets/brand/generate_brand_assets.py --render-png`
+- Windows `.ico` regeneration (from `vabotham_logo_512.png` with Pillow): generate 16–256px multi-size ICO at `app/desktopApp/src/main/resources/vabotham.ico`.
 
 ## 5. Code Integration
 
-- Live icons, Compose `KntBrandMark`, Linux tray icon, package ID (`com.vabotham.app`), URI scheme (`vabotham://`), env vars (`VABOTHAM_*`), and desktop XDG/entry/packaging paths are wired to **VaboTham** Concept 1 (`Folded Ribbon V-Check`).
+- Live icons, Compose `KntBrandMark`, Windows ICO + Windows/Linux desktop tray icons, package ID (`com.vabotham.app`), URI scheme (`vabotham://`), env vars (`VABOTHAM_*`), and desktop XDG/entry/Windows MSI/EXE packaging paths are wired to **VaboTham** Concept 1 (`Folded Ribbon V-Check`).

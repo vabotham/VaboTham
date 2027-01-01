@@ -79,5 +79,13 @@ class OssLicensesTest {
         assertTrue(component("org.slf4j:slf4j-api")?.let { !it.desktopOnly && !it.androidOnly } == true)
         assertTrue(OssLicenses.components.none { it.desktopOnly && it.androidOnly })
         assertFalse(OssLicenses.components.any { it.artifact.startsWith("org.flywaydb:") })
+        val jna = requireNotNull(component("net.java.dev.jna:jna"))
+        val jnaPlatform = requireNotNull(component("net.java.dev.jna:jna-platform"))
+        assertEquals(listOf("apache-2.0"), jna.licenseIds)
+        assertEquals(listOf("apache-2.0"), jnaPlatform.licenseIds)
+        assertEquals("5.19.1", jna.version)
+        assertEquals("5.19.1", jnaPlatform.version)
+        assertTrue(jna.desktopOnly)
+        assertTrue(jnaPlatform.desktopOnly)
     }
 }

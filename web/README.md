@@ -19,14 +19,16 @@ python3 tools/dev/check_site.py
 
 | Path | Purpose |
 | --- | --- |
-| `web/site/index.html` | Public product homepage: shared sticky header (`Overview`, `Features`, theme toggle, `Open Web App`) and shared compact footer (`Privacy Policy`, `Terms of Service`, `Delete Account`, GitHub icon link, support email), `VaboTham — Boards · Reminders · Focus` hero, showcase sections, feature tiles, and closing CTA |
+| `web/site/index.html` | Public product homepage: shared sticky header (`Overview`, `Features`, `Download`, theme toggle, `Open Web App`) and shared compact footer (`Download`, `Privacy Policy`, `Terms of Service`, `Delete Account`, GitHub icon link, support email), `VaboTham — Boards · Reminders · Focus` hero, showcase sections, feature tiles, and closing CTA |
+| `web/site/download/index.html` | Public Download page (`/download`): compact platform cards with real brand icons and direct stable-name GitHub download links for Windows MSI/EXE, Linux `.deb`/`.rpm`/Arch/portable packages, Google Play testing opt-in, and the signed Android APK; checksum/minisign links and GitHub install/verification guide |
+| `web/site/vabotham-minisign.pub` | Minisign Ed25519 public key mirror (must match `tools/release/vabotham-minisign.pub` byte-for-byte) |
 | `web/site/privacy/index.html` | Privacy Policy (`/privacy`) |
 | `web/site/terms/index.html` | Terms of Service (`/terms`) |
 | `web/site/delete-account/index.html` | Public account deletion instructions (`/delete-account`) |
 | `web/site/assets/css/site.css` | Design tokens (Light/Dark), layout, responsive rules, reduced-motion support |
 | `web/site/assets/js/theme-init.js` | Pre-paint theme preference (no inline scripts; CSP safe) |
 | `web/site/assets/js/site.js` | Theme toggle |
-| `web/site/assets/brand/` | Copied Concept 1 brand assets for standalone deployment |
+| `web/site/assets/brand/` | Copied Concept 1 brand assets plus self-hosted OS/brand icons under `assets/brand/os/` (Simple Icons, CC0-1.0) for standalone deployment |
 | `web/site/_headers` | Primary security headers + caching source of truth |
 | `web/site/sitemap.xml`, `robots.txt`, `site.webmanifest` | SEO, crawler, and install metadata |
 
@@ -37,7 +39,7 @@ For container deployment, [web/Dockerfile](Dockerfile) and [web/Caddyfile](Caddy
 1. Build and run a container service from **Dockerfile Path** = `web/Dockerfile` with **Healthcheck Path** = `/healthz`.
 2. Pass build-time variables (`DEV-C1`): `VABOTHAM_CLERK_PUBLISHABLE_KEY`, `VABOTHAM_API_BASE_URL`, `VABOTHAM_ACCOUNT_PORTAL_URL`, and `VABOTHAM_REQUIRE_PROD=true` for production (`pk_live_` + HTTPS enforced).
 3. Attach your custom domain and ensure the API server's `ALLOWED_ORIGINS` includes that origin.
-4. Verify `/privacy`, `/terms`, and `/delete-account` return `200` with strict CSP/security headers, `/healthz` returns `200 ok`, `/_headers`, `/_redirects`, `/app/_headers`, and `/app/_redirects` return `404`, `/app` redirects `308` to `/app/`, and `/app/` serves content-hashed `/app/*.wasm` as `immutable` and unhashed `.js`/CSS/HTML as `no-cache`.
+4. Verify `/download`, `/vabotham-minisign.pub`, `/privacy`, `/terms`, and `/delete-account` return `200` with strict CSP/security headers, `/healthz` returns `200 ok`, `/_headers`, `/_redirects`, `/app/_headers`, and `/app/_redirects` return `404`, `/app` redirects `308` to `/app/`, and `/app/` serves content-hashed `/app/*.wasm` as `immutable` and unhashed `.js`/CSS/HTML as `no-cache`.
 
 The marketing site loads **zero Wasm and zero third-party scripts/fonts**.
 

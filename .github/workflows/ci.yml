@@ -74,6 +74,7 @@ jobs:
           python3 tools/parity/i18n_parity.py
           python3 tools/dev/check_site.py
           python3 tools/dev/check_agent_docs.py
+          python3 tools/dev/check_release_workflow.py
 
       - name: Run KMP/Ktor tests, Android checks/APK, Desktop distributable & server dist
         run: |
@@ -88,6 +89,136 @@ jobs:
             :app:desktopApp:createDistributable \
             :server:installDist \
             --no-daemon --console=plain
+
+  windows-desktop:
+    name: Windows Desktop Build & Tests
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      VABOTHAM_WINDOWS_REAL_CREDENTIAL_TEST: "1"
+      VABOTHAM_WINDOWS_REAL_REGISTRY_TEST: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository (SHA-256)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          AUTH="$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 -w0)"
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}.git"
+          fetch_ref() {
+            git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+              fetch --no-tags --depth=1 origin "$1"
+          }
+          if [ -n "${PR_NUMBER}" ]; then
+            # Prefer the PR merge ref, but fall back to the PR head if the PR was merged while CI started.
+            if ! fetch_ref "refs/pull/${PR_NUMBER}/merge"; then
+              if ! fetch_ref "${PR_HEAD_SHA}"; then
+                fetch_ref "refs/pull/${PR_NUMBER}/head"
+              fi
+            fi
+          else
+            fetch_ref "${GITHUB_REF}"
+          fi
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse --show-object-format)" = "sha256"
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install Android platform 37.1
+        shell: pwsh
+        run: |
+          $sdk = Join-Path $env:ANDROID_HOME "cmdline-tools\latest\bin\sdkmanager.bat"
+          if (-not (Test-Path $sdk)) {
+            Write-Error "sdkmanager.bat not found at $sdk"
+            exit 1
+          }
+          $yesFile = Join-Path $env:RUNNER_TEMP "android-sdk-yes.txt"
+          Set-Content -Path $yesFile -Value ((1..100 | ForEach-Object { "y" }) -join "`r`n") -Encoding Ascii
+          cmd /c "`"$sdk`" --licenses < `"$yesFile`"" | Out-Null
+          cmd /c "`"$sdk`" `"platforms;android-37.1`""
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Verify i18n, site, and agent-doc checks
+        run: |
+          set -euo pipefail
+          if command -v python >/dev/null 2>&1; then
+            PYTHON=python
+          elif command -v python3 >/dev/null 2>&1; then
+            PYTHON=python3
+          else
+            echo "Python interpreter not found" >&2
+            exit 1
+          fi
+          "$PYTHON" tools/parity/i18n_parity.py
+          "$PYTHON" tools/dev/check_site.py
+          "$PYTHON" tools/dev/check_agent_docs.py
+          "$PYTHON" tools/dev/check_release_workflow.py
+
+      - name: Pre-cache pinned WiX toolset
+        run: ./gradlew unzipWix --no-daemon --console=plain
+
+      - name: Run Windows desktop tests and build MSI/EXE
+        run: |
+          ./gradlew \
+            :core:jvmTest \
+            :shared:desktopTest \
+            :app:desktopApp:test \
+            :app:desktopApp:createDistributable \
+            :app:desktopApp:packageMsi \
+            :app:desktopApp:packageExe \
+            --no-daemon --console=plain
+
+      - name: Verify Windows MSI/EXE and packaged license files
+        run: |
+          set -euo pipefail
+          APP=app/desktopApp/build/compose/binaries/main/app/VaboTham
+          test -f "$APP/VaboTham.exe"
+          for f in LICENSE NOTICE OFL-1.1.txt UNICODE-3.0.txt; do
+            test -f "$APP/app/resources/$f" || {
+              echo "Missing packaged resource $f at $APP/app/resources/$f" >&2
+              exit 1
+            }
+            echo "Packaged resource: $APP/app/resources/$f"
+          done
+          test -d "$APP/runtime/legal/java.base"
+          cmp -s LICENSE packaging/windows/LICENSE.txt || {
+            echo "packaging/windows/LICENSE.txt must match LICENSE" >&2
+            exit 1
+          }
+          grep -F '"net.java.dev.jna:jna"' \
+            shared/build/generated/ossLicenses/kotlin/com/vabotham/shared/licenses/OssLicenses.kt >/dev/null
+          MSI="$(find app/desktopApp/build/compose/binaries/main/msi -maxdepth 1 -type f -name '*.msi' | head -n1)"
+          EXE="$(find app/desktopApp/build/compose/binaries/main/exe -maxdepth 1 -type f -name '*.exe' | head -n1)"
+          test -n "$MSI"
+          test -n "$EXE"
+          test -s "$MSI"
+          test -s "$EXE"
+          mkdir -p windows-build-artifacts
+          cp "$MSI" "windows-build-artifacts/$(basename "$MSI")"
+          cp "$EXE" "windows-build-artifacts/$(basename "$EXE")"
+          ls -lh windows-build-artifacts
+
+      - name: Upload Windows desktop artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-desktop-build-artifacts
+          path: windows-build-artifacts/*
+          retention-days: 7
+          if-no-files-found: error
 
   web-app-bundle:
     name: Web App Bundle (Wasm + Brotli)
