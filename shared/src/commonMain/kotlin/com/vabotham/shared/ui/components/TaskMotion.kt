@@ -25,7 +25,7 @@ internal data class TaskArrivalVisual(
     val checkAlpha: Float,
 )
 
-/** Calm arrival fade/slide for a moved task and check scale/fade when it lands in Done. */
+/** Subtle arrival fade/slide for a moved task and check scale/fade when it lands in Done. */
 @Composable
 internal fun rememberTaskArrivalVisual(
     token: Int,
@@ -54,7 +54,7 @@ internal fun rememberTaskArrivalVisual(
             finished()
             return@LaunchedEffect
         }
-        val spec = KntMotion.tweenSpec<Float>(KntMotion.calmMs)
+        val spec = KntMotion.tweenSpec<Float>(KntMotion.quickMs)
         coroutineScope {
             launch { alpha.animateTo(1f, spec) }
             launch { offset.animateTo(0f, spec) }

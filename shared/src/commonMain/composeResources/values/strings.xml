@@ -289,7 +289,7 @@
     <string name="ui_offline_read_only">Offline · read-only</string>
     <string name="ui_offline_retrying">Offline · retrying</string>
     <string name="ui_ok">OK</string>
-    <string name="ui_one_task_one_calm_space">One task. One calm space.</string>
+    <string name="ui_one_task_at_a_time">One task at a time.</string>
     <string name="ui_open_focus_timer">Open focus timer</string>
     <string name="ui_open_sign_in_browser_again">Reopen sign-in page</string>
     <string name="ui_open_timer">Open timer</string>

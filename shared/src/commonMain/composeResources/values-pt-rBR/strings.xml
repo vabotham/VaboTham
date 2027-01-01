@@ -289,7 +289,7 @@
     <string name="ui_offline_read_only">Offline · somente leitura</string>
     <string name="ui_offline_retrying">Offline · tentando reconectar</string>
     <string name="ui_ok">OK</string>
-    <string name="ui_one_task_one_calm_space">Uma tarefa. Um espaço tranquilo.</string>
+    <string name="ui_one_task_at_a_time">Uma tarefa por vez.</string>
     <string name="ui_open_focus_timer">Abrir cronômetro de foco</string>
     <string name="ui_open_sign_in_browser_again">Reabrir página de entrada</string>
     <string name="ui_open_timer">Abrir cronômetro</string>

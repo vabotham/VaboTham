@@ -1429,7 +1429,7 @@ fun DesktopWorkspaceScreen(
                             onRescheduleToday = controller::rescheduleAgendaCardToToday,
                             onMoveToDone = { card, onSettled ->
                                 scope.launch {
-                                    if (!reducedMotion) delay(KntMotion.calmMs.toLong())
+                                    if (!reducedMotion) delay(KntMotion.quickMs.toLong())
                                     controller.moveAgendaCardToDone(card, onSettled)
                                 }
                             },

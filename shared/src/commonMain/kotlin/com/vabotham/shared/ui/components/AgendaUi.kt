@@ -412,7 +412,7 @@ private fun AgendaRow(
                 return@LaunchedEffect
             }
             if (!reducedMotion) {
-                val spec = KntMotion.tweenSpec<Float>(KntMotion.calmMs)
+                val spec = KntMotion.tweenSpec<Float>(KntMotion.quickMs)
                 coroutineScope {
                     launch { exitScale.animateTo(0.97f, spec) }
                     launch { exitAlpha.animateTo(0.45f, spec) }

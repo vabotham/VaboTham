@@ -1,7 +1,7 @@
 {
   "name": "VaboTham",
   "short_name": "VaboTham",
-  "description": "Simple boards, repeating reminders, and a calm focus timer.",
+  "description": "Simple boards, repeating reminders, and a focus timer.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0B0D12",

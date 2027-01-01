@@ -289,7 +289,7 @@
     <string name="ui_offline_read_only">অফলাইন · শুধু পড়া যায়</string>
     <string name="ui_offline_retrying">অফলাইন · আবার চেষ্টা হচ্ছে</string>
     <string name="ui_ok">ঠিক আছে</string>
-    <string name="ui_one_task_one_calm_space">এক কাজ। এক শান্ত জায়গা।</string>
+    <string name="ui_one_task_at_a_time">একবারে একটি কাজ।</string>
     <string name="ui_open_focus_timer">ফোকাস টাইমার খুলুন</string>
     <string name="ui_open_sign_in_browser_again">সাইন-ইন পৃষ্ঠা আবার খুলুন</string>
     <string name="ui_open_timer">টাইমার খুলুন</string>

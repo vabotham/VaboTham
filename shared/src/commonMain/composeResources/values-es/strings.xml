@@ -289,7 +289,7 @@
     <string name="ui_offline_read_only">Sin conexión · solo lectura</string>
     <string name="ui_offline_retrying">Sin conexión · reintentando</string>
     <string name="ui_ok">Aceptar</string>
-    <string name="ui_one_task_one_calm_space">Una tarea. Un espacio de calma.</string>
+    <string name="ui_one_task_at_a_time">Una tarea a la vez.</string>
     <string name="ui_open_focus_timer">Abrir temporizador de enfoque</string>
     <string name="ui_open_sign_in_browser_again">Volver a abrir inicio de sesión</string>
     <string name="ui_open_timer">Abrir temporizador</string>
