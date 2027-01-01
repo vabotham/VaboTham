@@ -41,7 +41,6 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopping
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
-import io.ktor.server.http.HttpRequestLifecycle
 import io.ktor.server.netty.Netty
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
@@ -125,7 +124,7 @@ fun main(args: Array<String>) {
         exitProcess(1)
     }
 
-    val valkeyStore = if (mode == ServerCliMode.SERVE && config.redisUrl.isNotBlank()) {
+    val valkeyStore = if (mode != ServerCliMode.MIGRATE_ONLY && config.redisUrl.isNotBlank()) {
         try {
             JedisValkeyStore.fromConfig(config)
         } catch (e: Exception) {
@@ -174,12 +173,23 @@ fun main(args: Array<String>) {
     }
 
     if (mode == ServerCliMode.PURGE_DELETED) {
+        val purgeHub = EventHub()
+        val purgeValkeyBus = valkeyStore?.let {
+            ValkeyEventBus(
+                store = it,
+                localHub = purgeHub,
+                hmacSecret = config.redisIpHmacSecret,
+                alerts = alerts,
+                autoStart = false,
+            )
+        }
         try {
             val purgeClerkDeleter = config.clerkSecretKey.takeIf { it.isNotBlank() }?.let { HttpClerkAccountDeleter(it) }
             val deletionService = AccountDeletionService(
                 dataSource = dataSource,
                 clerkDeleter = purgeClerkDeleter,
                 alerts = alerts,
+                streamCloser = purgeValkeyBus ?: purgeHub,
             )
             SoftDeletePurgeService(
                 dataSource = dataSource,
@@ -192,9 +202,15 @@ fun main(args: Array<String>) {
                 message = "Soft-delete purge failed: ${e.javaClass.simpleName}: ${e.message.orEmpty()}",
                 severity = "fatal",
             )
+            quiet { purgeValkeyBus?.close() }
+            quiet { purgeHub.closeAll() }
+            quiet { valkeyStore?.close() }
             quiet { dataSource.close() }
             exitProcess(1)
         }
+        quiet { purgeValkeyBus?.close() }
+        quiet { purgeHub.closeAll() }
+        quiet { valkeyStore?.close() }
         quiet { dataSource.close() }
         return
     }
@@ -331,9 +347,6 @@ fun Application.module(
         )
     }
     installEdgeProtection(config, metrics, alerts)
-    install(HttpRequestLifecycle) {
-        cancelCallOnClose = true
-    }
     installClerkAuth(auth) { uid ->
         deletionService?.isUserDeletionBlocked(uid) ?: false
     }

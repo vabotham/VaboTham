@@ -233,7 +233,9 @@ fun Route.laneRoutes(db: Db, events: EventPublisher) {
                     throw ApiException.badRequest("missing or invalid target_lane_id")
                 }
                 val targetId = body.stringField("target_lane_id")!!
-                if (targetId == laneId) throw ApiException.badRequest("target lane must differ from deleted lane")
+                if (targetId.equals(laneId, ignoreCase = true)) {
+                    throw ApiException.badRequest("target lane must differ from deleted lane")
+                }
                 val targetOk = conn.query(
                     "SELECT COALESCE(is_done, FALSE) AS is_done FROM lanes WHERE id = \$1::uuid AND board_id = \$2::uuid AND user_id = \$3 AND deleted_at IS NULL FOR UPDATE",
                     targetId, boardId, uid,

@@ -69,7 +69,7 @@ python3 tools/parity/contract_parity.py \
   --baseline tools/parity/baseline.json
 ```
 
-On a fresh database, Flyway applies `V1–V22`; on an existing pre-Flyway database, Flyway
+On a fresh database, Flyway applies `V1–V23`; on an existing pre-Flyway database, Flyway
 baselines at `V5` (`baseline-on-migrate=true`) and preserves existing data. The harness sets
 optional `CLERK_AUDIENCE`/`CLERK_AZP` and `TRUST_PROXY_HOPS=1` identically for each run.
 

@@ -29,6 +29,7 @@ private data class PendingTrelloCard(
     val descriptionMd: String,
     val position: String,
     val dueAtStr: String,
+    val completedAtStr: String,
     val isArchived: Boolean,
     val cardTagIds: List<String>,
     val checklistIds: List<String>,
@@ -219,6 +220,7 @@ fun Route.trelloImportRoutes(db: Db, events: EventPublisher) {
                             descriptionMd = parsedCard.descriptionMd,
                             position = cardRanks[ci],
                             dueAtStr = parsedCard.dueAtUtc ?: "",
+                            completedAtStr = if (parsedLane.isDone) now else "",
                             isArchived = parsedCard.isArchived,
                             cardTagIds = cardTagIds,
                             checklistIds = cardChecklistIds,
@@ -231,10 +233,11 @@ fun Route.trelloImportRoutes(db: Db, events: EventPublisher) {
                 emptyMap()
             } else {
                 conn.query(
-                    "INSERT INTO cards (id, user_id, board_id, lane_id, title, description_md, position, due_at, is_archived, created_at, updated_at) " +
-                        "SELECT id, \$1, \$2::uuid, lane_id, title, description_md, pos, CAST(NULLIF(due_str, '') AS timestamptz), is_archived, \$3::timestamptz, \$3::timestamptz " +
-                        "FROM unnest(\$4::uuid[], \$5::uuid[], \$6::text[], \$7::text[], \$8::text[], \$9::text[], \$10::boolean[]) " +
-                        "AS u(id, lane_id, title, description_md, pos, due_str, is_archived) " +
+                    "INSERT INTO cards (id, user_id, board_id, lane_id, title, description_md, position, due_at, is_archived, completed_at, created_at, updated_at) " +
+                        "SELECT id, \$1, \$2::uuid, lane_id, title, description_md, pos, CAST(NULLIF(due_str, '') AS timestamptz), is_archived, " +
+                        "CAST(NULLIF(comp_str, '') AS timestamptz), \$3::timestamptz, \$3::timestamptz " +
+                        "FROM unnest(\$4::uuid[], \$5::uuid[], \$6::text[], \$7::text[], \$8::text[], \$9::text[], \$10::boolean[], \$11::text[]) " +
+                        "AS u(id, lane_id, title, description_md, pos, due_str, is_archived, comp_str) " +
                         "RETURNING $CARD_COLS",
                     uid,
                     boardId,
@@ -246,6 +249,7 @@ fun Route.trelloImportRoutes(db: Db, events: EventPublisher) {
                     conn.textArray(pendingCards.map { it.position }),
                     conn.textArray(pendingCards.map { it.dueAtStr }),
                     conn.booleanArray(pendingCards.map { it.isArchived }),
+                    conn.textArray(pendingCards.map { it.completedAtStr }),
                 ).associateBy { it.str("id") }
             }
 

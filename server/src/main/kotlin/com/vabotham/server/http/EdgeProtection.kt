@@ -32,11 +32,18 @@ import kotlinx.coroutines.CancellationException
 import org.slf4j.LoggerFactory
 
 fun payloadTooLargeMessage(path: String): String =
-    if (path == "/import/trello") {
+    if (isRequestPath(path, "import", "trello")) {
         "Trello JSON export exceeds 2 MiB limit"
     } else {
         "request body exceeds maximum allowed size"
     }
+
+private fun requestBodyCap(path: String, config: ServerConfig): Long = when {
+    isRequestPath(path, "import", "trello") -> ServerConfig.TRELLO_MAX_BODY_BYTES
+    isRequestPath(path, "telemetry", "errors") || isRequestPath(path, "feedback") ->
+        ServerConfig.TELEMETRY_MAX_BODY_BYTES
+    else -> config.maxBodyBytes
+}
 
 private fun Throwable.hasCause(type: Class<out Throwable>): Boolean {
     var current: Throwable? = this
@@ -108,14 +115,7 @@ fun Application.installEdgeProtection(
     }
 
     install(RequestBodyLimit) {
-        bodyLimit { call ->
-            val path = call.request.path()
-            when (path) {
-                "/import/trello" -> ServerConfig.TRELLO_MAX_BODY_BYTES
-                "/telemetry/errors", "/feedback" -> ServerConfig.TELEMETRY_MAX_BODY_BYTES
-                else -> config.maxBodyBytes
-            }
-        }
+        bodyLimit { call -> requestBodyCap(call.request.path(), config) }
     }
 
     intercept(ApplicationCallPipeline.Monitoring) {
@@ -124,11 +124,15 @@ fun Application.installEdgeProtection(
         currentCall.attributes.put(RequestIdAttributeKey, requestId)
         currentCall.response.headers.append("X-Request-Id", requestId)
         val startedNanos = System.nanoTime()
+        var cancelled = false
         try {
             proceed()
+        } catch (ce: CancellationException) {
+            cancelled = true
+            throw ce
         } finally {
             val path = currentCall.request.path()
-            if (path != "/health") {
+            if (!cancelled && !isRequestPath(path, "health")) {
                 val method = currentCall.request.httpMethod.value
                 val status = currentCall.response.status()?.value ?: 500
                 val durationNanos = (System.nanoTime() - startedNanos).coerceAtLeast(0L)
@@ -155,7 +159,7 @@ fun Application.installEdgeProtection(
                     alerts.alert(
                         fingerprint = "server_$status:$route",
                         message = "HTTP $status on $method $route",
-                        severity = if (status >= 500) "error" else "warn",
+                        severity = "error",
                         requestId = requestId,
                         userRef = userRef,
                         platform = platform,
@@ -176,7 +180,7 @@ fun Application.installEdgeProtection(
         currentCall.response.headers.append("X-Content-Type-Options", "nosniff")
         currentCall.response.headers.append("X-Frame-Options", "DENY")
         currentCall.response.headers.append("Referrer-Policy", "no-referrer")
-        if (path != "/events") {
+        if (!isRequestPath(path, "events")) {
             currentCall.response.headers.append(HttpHeaders.CacheControl, "no-store")
         }
         if (originAllowed) {
@@ -202,12 +206,7 @@ fun Application.installEdgeProtection(
             return@intercept
         }
 
-        val cap = when (path) {
-            "/import/trello" -> ServerConfig.TRELLO_MAX_BODY_BYTES
-            "/telemetry/errors", "/feedback" -> ServerConfig.TELEMETRY_MAX_BODY_BYTES
-            else -> config.maxBodyBytes
-        }
-
+        val cap = requestBodyCap(path, config)
         val contentLength = currentCall.request.headers[HttpHeaders.ContentLength]?.toLongOrNull()
         if (contentLength != null && contentLength > cap) {
             currentCall.respondApiError(

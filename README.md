@@ -105,7 +105,7 @@ Windows installers are not yet Authenticode-signed; minisign-signed checksums an
 You can run your own VaboTham backend (`server/`) against any **PostgreSQL 18** database and **Clerk** authentication instance.
 
 ### Prerequisites
-- **PostgreSQL 18** (Flyway automatically applies migrations `V1`–`V22` on startup; existing V1–V5 schemas baseline cleanly at `V5`)
+- **PostgreSQL 18** (Flyway automatically applies migrations `V1`–`V23` on startup; existing V1–V5 schemas baseline cleanly at `V5`)
 - **Clerk** application (OAuth 2.0 / RS256 JWKS)
 - **JDK 25** or **Docker** (`server/Dockerfile`)
 

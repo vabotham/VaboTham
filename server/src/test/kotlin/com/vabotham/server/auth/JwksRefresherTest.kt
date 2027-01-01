@@ -2,6 +2,8 @@ package com.vabotham.server.auth
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -138,6 +140,31 @@ class JwksRefresherTest {
         )
         assertNotNull(verifier.loadSnapshot())
         Unit
+    }
+
+    @Test
+    fun initiatingCallerCancellationDoesNotCancelSharedRefresh() = runBlocking {
+        val gate = CompletableDeferred<String>()
+        var fetches = 0
+        val verifier = JwtVerifier(TEST_ISSUER)
+        val refresher = JwksRefresher(
+            verifier = verifier,
+            jwksUrl = "https://issuer.test/jwks.json",
+            fetcher = {
+                fetches++
+                gate.await()
+            },
+            clock = { 500L },
+        )
+        val leader = launch(start = CoroutineStart.UNDISPATCHED) { refresher.refresh() }
+        assertEquals(1, fetches)
+        val waiter = async(start = CoroutineStart.UNDISPATCHED) { refresher.refresh() }
+        leader.cancelAndJoin()
+        assertNull(verifier.loadSnapshot())
+        gate.complete(validJwks())
+        assertTrue(waiter.await())
+        assertEquals(1, fetches)
+        assertNotNull(verifier.loadSnapshot())
     }
 
     @Test

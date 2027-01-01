@@ -11,13 +11,18 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
+import io.ktor.server.application.install
+import io.ktor.server.http.HttpRequestLifecycle
 import io.ktor.server.response.header
 import io.ktor.server.response.respondBytesWriter
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
+import io.ktor.server.routing.route
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.writeStringUtf8
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -422,56 +427,74 @@ private suspend fun writeExport(
     writer.raw("]}")
 }
 
-
 private suspend fun releaseExportRequest(db: Db, requestId: String, userId: String) {
-    try {
-        db.txForUser(userId) { conn ->
-            conn.execute("DELETE FROM export_requests WHERE id = ${'$'}1::uuid AND user_id = ${'$'}2", requestId, userId)
+    withContext(NonCancellable) {
+        try {
+            db.txForUser(userId) { conn ->
+                conn.execute("DELETE FROM export_requests WHERE id = ${'$'}1::uuid AND user_id = ${'$'}2", requestId, userId)
+            }
+        } catch (_: Throwable) {
         }
-    } catch (ce: CancellationException) {
-        throw ce
-    } catch (_: Throwable) {
     }
 }
 
 fun Route.exportRoutes(db: Db, afterPreflight: (suspend () -> Unit)? = null) {
-    get("/me/export") {
-        val uid = call.userId
-        val email = call.email
-        val exportedAt = UtcTime.nowUtcIso()
-        val fileName = ExportSchema.fileName(UtcTime.parseUtcIsoEpochSecs(exportedAt))
+    route("/me/export") {
+        install(HttpRequestLifecycle) { cancelCallOnClose = true }
+        get {
+            val uid = call.userId
+            val email = call.email
+            val exportedAt = UtcTime.nowUtcIso()
+            val fileName = ExportSchema.fileName(UtcTime.parseUtcIsoEpochSecs(exportedAt))
 
-        val requestId = UuidV7.generate()
-        db.txForUser(uid) { conn ->
-            conn.lockUserQuota("export_requests", uid)
-            enforceExportCooldown(conn, uid, exportedAt)
-            val stats = loadExportSizeStats(conn, uid)
-            if (estimateExportBytes(stats) > Limits.MAX_EXPORT_BYTES) {
-                throw ApiException(
-                    HttpStatusCode.PayloadTooLarge,
-                    "export_too_large",
-                    "export exceeds the maximum size for in-app download",
-                )
-            }
-            conn.execute(
-                "DELETE FROM export_requests WHERE requested_at < ${'$'}1::timestamptz - INTERVAL '24 hours'",
-                exportedAt,
-            )
-            conn.execute(
-                "INSERT INTO export_requests (id, user_id, requested_at) VALUES (${'$'}1::uuid, ${'$'}2, ${'$'}3::timestamptz)",
-                requestId, uid, exportedAt,
-            )
-        }
-
-        afterPreflight?.invoke()
-        call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"$fileName\"")
-        call.respondBytesWriter(contentType = ContentType.Application.Json) {
-            val writer = ExportWriter(this, Limits.MAX_EXPORT_BYTES.toLong())
+            val requestId = UuidV7.generate()
+            var reservationInserted = false
+            var succeeded = false
+            var settled = false
             try {
-                writeExport(writer, db, uid, email, exportedAt)
-            } catch (_: ExportSizeExceededException) {
-                releaseExportRequest(db, requestId, uid)
-                throw CancellationException("export exceeded maximum size")
+                db.txForUser(uid) { conn ->
+                    conn.lockUserQuota("export_requests", uid)
+                    enforceExportCooldown(conn, uid, exportedAt)
+                    val stats = loadExportSizeStats(conn, uid)
+                    if (estimateExportBytes(stats) > Limits.MAX_EXPORT_BYTES) {
+                        throw ApiException(
+                            HttpStatusCode.PayloadTooLarge,
+                            "export_too_large",
+                            "export exceeds the maximum size for in-app download",
+                        )
+                    }
+                    conn.execute(
+                        "DELETE FROM export_requests WHERE requested_at < ${'$'}1::timestamptz - INTERVAL '24 hours'",
+                        exportedAt,
+                    )
+                    conn.execute(
+                        "INSERT INTO export_requests (id, user_id, requested_at) VALUES (${'$'}1::uuid, ${'$'}2, ${'$'}3::timestamptz)",
+                        requestId, uid, exportedAt,
+                    )
+                    reservationInserted = true
+                }
+
+                afterPreflight?.invoke()
+                call.response.header(HttpHeaders.ContentDisposition, "attachment; filename=\"$fileName\"")
+                call.respondBytesWriter(contentType = ContentType.Application.Json) {
+                    val writer = ExportWriter(this, Limits.MAX_EXPORT_BYTES.toLong())
+                    try {
+                        writeExport(writer, db, uid, email, exportedAt)
+                    } catch (_: ExportSizeExceededException) {
+                        releaseExportRequest(db, requestId, uid)
+                        settled = true
+                        throw CancellationException("export exceeded maximum size")
+                    } catch (e: Throwable) {
+                        releaseExportRequest(db, requestId, uid)
+                        settled = true
+                        throw e
+                    }
+                }
+                succeeded = true
+            } finally {
+                if (!succeeded && reservationInserted && !settled) {
+                    releaseExportRequest(db, requestId, uid)
+                }
             }
         }
     }

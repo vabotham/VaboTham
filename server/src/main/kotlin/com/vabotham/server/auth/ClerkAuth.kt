@@ -1,6 +1,7 @@
 package com.vabotham.server.auth
 
 import com.vabotham.server.config.ServerConfig
+import com.vabotham.server.http.isRequestPath
 import com.vabotham.server.observability.AlertDispatcher
 import org.slf4j.LoggerFactory
 import java.security.MessageDigest
@@ -72,7 +73,7 @@ class ClerkAuth(
             is JwtResult.Valid -> {
                 val userId = result.claims.userId
                 val decision = when {
-                    path == "/events" -> limiter.allowSse(userId)
+                    isRequestPath(path, "events") -> limiter.allowSse(userId)
                     method.equals("GET", ignoreCase = true) || method.equals("HEAD", ignoreCase = true) ->
                         limiter.allowRead(userId)
                     else -> limiter.allowWrite(userId)

@@ -1,11 +1,11 @@
 package com.vabotham.server.auth
 
+import com.vabotham.server.http.isRequestPath
+import com.vabotham.server.http.requestPathSegments
 import com.vabotham.server.http.respondApiError
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.URLDecodeException
-import io.ktor.http.decodeURLPart
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.ApplicationCallPipeline
@@ -24,15 +24,8 @@ val MetricsVerifiedAttributeKey = AttributeKey<Boolean>("metrics_verified")
  * `/%6d%65%74%72%69%63%73` cannot bypass the `METRICS_TOKEN` check.
  */
 internal fun isMetricsPath(rawPath: String): Boolean {
-    val clean = rawPath.substringBefore('?').substringBefore('#')
-    val segments = clean.split('/').filter { it.isNotEmpty() }
-    if (segments.size != 1) return false
-    val decoded = try {
-        segments[0].decodeURLPart()
-    } catch (_: URLDecodeException) {
-        segments[0]
-    }
-    return decoded == "metrics"
+    val segments = requestPathSegments(rawPath)
+    return segments.size == 1 && segments[0] == "metrics"
 }
 
 val ApplicationCall.userId: String
@@ -53,7 +46,7 @@ fun Application.installClerkAuth(
     intercept(ApplicationCallPipeline.Plugins) {
         val currentCall = call
         val path = currentCall.request.path()
-        if (path == "/health" || currentCall.request.httpMethod == HttpMethod.Options) {
+        if (isRequestPath(path, "health") || currentCall.request.httpMethod == HttpMethod.Options) {
             return@intercept
         }
         if (isMetricsPath(path)) {
