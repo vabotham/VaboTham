@@ -2,6 +2,9 @@
 
 Every published release asset (Windows `.msi`/`.exe`, Linux packages, Android `.apk`) is accompanied by:
 
+- Stable-name alias copies for direct `releases/latest/download/...` links on `vabotham.com/download` (`vabotham-windows-x86_64.msi`/`.exe`, `vabotham-linux-x86_64.deb`/`.rpm`/`.pkg.tar.zst`/`.tar.gz`, `vabotham-android.apk`); aliases are included in the checksum manifest and provenance attestations.
+- A versioned filename alongside each alias (`vabotham-<version>-...`) for archival downloads and release notes.
+
 - `SHA256SUMS.txt` — deterministic, `LC_ALL=C` sorted manifest of basenames for every other release asset.
 - `SHA256SUMS.txt.minisig` — detached Ed25519 minisign signature over `SHA256SUMS.txt`.
 - GitHub build provenance attestations for the release assets and checksum files.

@@ -72,6 +72,18 @@ def main() -> int:
         if needle not in release:
             errors.append(f"release.yml missing checksum invariant: {needle}")
 
+    for alias in (
+        "vabotham-windows-x86_64.msi",
+        "vabotham-windows-x86_64.exe",
+        "vabotham-linux-x86_64.deb",
+        "vabotham-linux-x86_64.rpm",
+        "vabotham-linux-x86_64.pkg.tar.zst",
+        "vabotham-linux-x86_64.tar.gz",
+        "vabotham-android.apk",
+    ):
+        if alias not in release:
+            errors.append(f"release.yml missing stable download alias: {alias}")
+
     if errors:
         print("RELEASE WORKFLOW CHECK FAILED:", file=sys.stderr)
         for error in errors:

@@ -35,6 +35,7 @@ Release asset names:
 
 - `vabotham-<version>-windows-x86_64.msi`
 - `vabotham-<version>-windows-x86_64.exe`
+- Stable aliases used by `/download`: `vabotham-windows-x86_64.msi` and `vabotham-windows-x86_64.exe` (identical copies covered by `SHA256SUMS.txt` and provenance attestations)
 
 ## Installer Configuration
 

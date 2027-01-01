@@ -579,22 +579,49 @@ jobs:
           fi
 
           cd artifacts
-          find . -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort > "${RUNNER_TEMP}/actual-files.txt"
-          expected="${RUNNER_TEMP}/expected-files.txt"
-          cat > "${expected}" <<EOF
-          vabotham-android-${VERSION_NAME}.apk
-          vabotham-${VERSION_NAME}-linux-x86_64.deb
-          vabotham-${VERSION_NAME}-linux-x86_64.rpm
-          vabotham-${VERSION_NAME}-linux-x86_64.tar.gz
-          vabotham-${VERSION_NAME}-windows-x86_64.exe
-          vabotham-${VERSION_NAME}-windows-x86_64.msi
-          EOF
-          sed -i 's/^ *//' "${expected}"
+          for required in \
+            "vabotham-android-${VERSION_NAME}.apk" \
+            "vabotham-${VERSION_NAME}-linux-x86_64.deb" \
+            "vabotham-${VERSION_NAME}-linux-x86_64.rpm" \
+            "vabotham-${VERSION_NAME}-linux-x86_64.tar.gz" \
+            "vabotham-${VERSION_NAME}-windows-x86_64.exe" \
+            "vabotham-${VERSION_NAME}-windows-x86_64.msi"; do
+            if [ ! -f "${required}" ]; then
+              echo "Missing release artifact: ${required}" >&2
+              exit 1
+            fi
+          done
           arch_pkgs=($(find . -maxdepth 1 -type f -name "vabotham-${VERSION_NAME}-*.pkg.tar.zst" ! -name "*-debug-*" -printf '%f\n'))
           if [ "${#arch_pkgs[@]}" -ne 1 ]; then
             echo "Expected exactly one Arch package, found: ${arch_pkgs[*]:-none}" >&2
             exit 1
           fi
+          # Stable aliases resolve through GitHub's releases/latest/download URLs used by /download.
+          cp "vabotham-android-${VERSION_NAME}.apk" "vabotham-android.apk"
+          cp "vabotham-${VERSION_NAME}-linux-x86_64.deb" "vabotham-linux-x86_64.deb"
+          cp "vabotham-${VERSION_NAME}-linux-x86_64.rpm" "vabotham-linux-x86_64.rpm"
+          cp "vabotham-${VERSION_NAME}-linux-x86_64.tar.gz" "vabotham-linux-x86_64.tar.gz"
+          cp "${arch_pkgs[0]}" "vabotham-linux-x86_64.pkg.tar.zst"
+          cp "vabotham-${VERSION_NAME}-windows-x86_64.exe" "vabotham-windows-x86_64.exe"
+          cp "vabotham-${VERSION_NAME}-windows-x86_64.msi" "vabotham-windows-x86_64.msi"
+          find . -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort > "${RUNNER_TEMP}/actual-files.txt"
+          expected="${RUNNER_TEMP}/expected-files.txt"
+          cat > "${expected}" <<EOF
+          vabotham-android-${VERSION_NAME}.apk
+          vabotham-android.apk
+          vabotham-${VERSION_NAME}-linux-x86_64.deb
+          vabotham-linux-x86_64.deb
+          vabotham-${VERSION_NAME}-linux-x86_64.rpm
+          vabotham-linux-x86_64.rpm
+          vabotham-${VERSION_NAME}-linux-x86_64.tar.gz
+          vabotham-linux-x86_64.tar.gz
+          vabotham-linux-x86_64.pkg.tar.zst
+          vabotham-${VERSION_NAME}-windows-x86_64.exe
+          vabotham-windows-x86_64.exe
+          vabotham-${VERSION_NAME}-windows-x86_64.msi
+          vabotham-windows-x86_64.msi
+          EOF
+          sed -i 's/^ *//' "${expected}"
           printf '%s\n' "${arch_pkgs[0]}" >> "${expected}"
           LC_ALL=C sort -o "${expected}" "${expected}"
           if ! diff -u "${expected}" "${RUNNER_TEMP}/actual-files.txt"; then

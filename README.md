@@ -42,9 +42,9 @@ VaboTham is an open-source, privacy-first personal task organizer for planning b
 | 🌐 **Web App** | Use VaboTham in Chrome or Firefox — no install needed. | [Open Web App](https://vabotham.com/app/) |
 | 🪟 **Windows Desktop** | Windows 11 x64 (`MSI` or `EXE` installers; Windows 10 22H2 best-effort). | [Download Windows installers](https://vabotham.com/download) · [Releases](https://github.com/vabotham/VaboTham/releases/latest) |
 | 🐧 **Linux Desktop** | Install from `.tar.gz`, `.deb`, `.rpm`, or Arch `.pkg.tar.zst` packages. | [Download Linux packages](https://vabotham.com/download) · [Releases](https://github.com/vabotham/VaboTham/releases/latest) |
-| 🤖 **Android** | Join the Android testers group on Google Play, then opt in to the test. | [Join testers group](https://groups.google.com/g/vabotham-app-testers) · [Opt in on Google Play](https://play.google.com/apps/testing/com.vabotham.app) |
+| 🤖 **Android** | Join the Android testers group on Google Play, opt in to the test, or download the signed APK directly. | [Join testers group](https://groups.google.com/g/vabotham-app-testers) · [Opt in on Google Play](https://play.google.com/apps/testing/com.vabotham.app) · [Download APK](https://vabotham.com/download) |
 
-Release files: `vabotham-<version>-windows-x86_64.msi`, `vabotham-<version>-windows-x86_64.exe`, `vabotham-<version>-linux-x86_64.tar.gz`, `.deb`, `.rpm`, and the Arch `.pkg.tar.zst` package, plus `SHA256SUMS.txt` and `SHA256SUMS.txt.minisig`.
+Release files: `vabotham-<version>-windows-x86_64.msi`, `vabotham-<version>-windows-x86_64.exe`, `vabotham-<version>-linux-x86_64.tar.gz`, `.deb`, `.rpm`, the Arch `.pkg.tar.zst` package, and `vabotham-android-<version>.apk`, plus `SHA256SUMS.txt` and `SHA256SUMS.txt.minisig`. Each release also publishes stable-name copies for the direct links on [vabotham.com/download](https://vabotham.com/download): `vabotham-windows-x86_64.msi`/`.exe`, `vabotham-linux-x86_64.deb`/`.rpm`/`.pkg.tar.zst`/`.tar.gz`, and `vabotham-android.apk`; the signed manifest and provenance attestations cover both names.
 
 Packaging details: [Windows packaging guide](packaging/windows/README.md) · [Linux packaging guide](packaging/linux/README.md) · [Arch PKGBUILD](packaging/arch/PKGBUILD).
 

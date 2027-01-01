@@ -20,7 +20,7 @@ python3 tools/dev/check_site.py
 | Path | Purpose |
 | --- | --- |
 | `web/site/index.html` | Public product homepage: shared sticky header (`Overview`, `Features`, `Download`, theme toggle, `Open Web App`) and shared compact footer (`Download`, `Privacy Policy`, `Terms of Service`, `Delete Account`, GitHub icon link, support email), `VaboTham — Boards · Reminders · Focus` hero, showcase sections, feature tiles, and closing CTA |
-| `web/site/download/index.html` | Public Download page (`/download`): Windows MSI/EXE, Linux packages, Android Google Play testers group/opt-in only, minisign public key/verification commands, SHA256SUMS links |
+| `web/site/download/index.html` | Public Download page (`/download`): compact platform cards with real brand icons and direct stable-name GitHub download links for Windows MSI/EXE, Linux `.deb`/`.rpm`/Arch/portable packages, Google Play testing opt-in, and the signed Android APK; checksum/minisign links and GitHub install/verification guide |
 | `web/site/vabotham-minisign.pub` | Minisign Ed25519 public key mirror (must match `tools/release/vabotham-minisign.pub` byte-for-byte) |
 | `web/site/privacy/index.html` | Privacy Policy (`/privacy`) |
 | `web/site/terms/index.html` | Terms of Service (`/terms`) |
@@ -28,7 +28,7 @@ python3 tools/dev/check_site.py
 | `web/site/assets/css/site.css` | Design tokens (Light/Dark), layout, responsive rules, reduced-motion support |
 | `web/site/assets/js/theme-init.js` | Pre-paint theme preference (no inline scripts; CSP safe) |
 | `web/site/assets/js/site.js` | Theme toggle |
-| `web/site/assets/brand/` | Copied Concept 1 brand assets for standalone deployment |
+| `web/site/assets/brand/` | Copied Concept 1 brand assets plus self-hosted OS/brand icons under `assets/brand/os/` (Simple Icons, CC0-1.0) for standalone deployment |
 | `web/site/_headers` | Primary security headers + caching source of truth |
 | `web/site/sitemap.xml`, `robots.txt`, `site.webmanifest` | SEO, crawler, and install metadata |
 

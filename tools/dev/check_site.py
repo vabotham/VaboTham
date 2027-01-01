@@ -27,13 +27,27 @@ GLOBAL_EXTERNAL_ALLOWLIST = {
     "https://developers.google.com/terms/api-services-user-data-policy",
     "https://myaccount.google.com/permissions",
 }
+RELEASE_LATEST_DOWNLOAD = "https://github.com/vabotham/VaboTham/releases/latest/download/"
+DOWNLOAD_DIRECT_FILES = (
+    "vabotham-windows-x86_64.msi",
+    "vabotham-windows-x86_64.exe",
+    "vabotham-linux-x86_64.deb",
+    "vabotham-linux-x86_64.rpm",
+    "vabotham-linux-x86_64.pkg.tar.zst",
+    "vabotham-linux-x86_64.tar.gz",
+    "vabotham-android.apk",
+    "SHA256SUMS.txt",
+    "SHA256SUMS.txt.minisig",
+)
 DOWNLOAD_EXTERNAL_ALLOWLIST = GLOBAL_EXTERNAL_ALLOWLIST | {
+    "https://github.com/vabotham/VaboTham/releases",
     "https://github.com/vabotham/VaboTham/releases/latest",
-    "https://github.com/vabotham/VaboTham/releases/latest/download/SHA256SUMS.txt",
-    "https://github.com/vabotham/VaboTham/releases/latest/download/SHA256SUMS.txt.minisig",
+    "https://github.com/vabotham/VaboTham#verifying-downloads",
+    "https://github.com/vabotham/VaboTham/blob/main/packaging/windows/README.md",
+    "https://github.com/vabotham/VaboTham/blob/main/packaging/linux/README.md",
     "https://play.google.com/apps/testing/com.vabotham.app",
     "https://groups.google.com/g/vabotham-app-testers",
-}
+} | {RELEASE_LATEST_DOWNLOAD + name for name in DOWNLOAD_DIRECT_FILES}
 EXPECTED_PAGES = list(REQUIRED_ROUTES.values()) + [SITE / "404.html"]
 FORBIDDEN_PLACEHOLDERS = (
     "example.com",
@@ -397,44 +411,40 @@ def main() -> int:
         download_visible = " ".join(download_parser.text_parts + download_parser.customer_text_parts).lower()
         for needle in (
             "windows 11",
-            "windows 10 22h2",
-            "windows-x86_64.msi",
-            "windows-x86_64.exe",
-            "linux-x86_64.tar.gz",
-            "linux-x86_64.deb",
-            "linux-x86_64.rpm",
-            "x86_64.pkg.tar.zst",
-            "pkgrel",
-            "sha256sums.txt",
-            "sha256sums.txt.minisig",
+            "10 22h2",
+            "linux",
+            "android",
+            "google play",
+            "signed apk",
+            "download .apk",
             "minisign",
             "vabotham-minisign.pub",
-            "get-filehash",
-            "gh attestation verify",
             "not yet authenticode-signed",
         ):
             if needle not in download_visible:
                 errors.append(f"/download missing required content: {needle}")
-        for forbidden in ("authenticode pending", "coming soon", ".apk"):
+        for forbidden in ("authenticode pending", "coming soon", "debug apk", "app-debug.apk"):
             if forbidden in download_text.lower():
                 errors.append(f"/download must not include '{forbidden}'")
+        download_links = [raw.strip() for _, _, raw in download_parser.links]
         for tag, key, raw in download_parser.links:
             link = raw.strip()
             parts = urlsplit(link)
             if parts.scheme in {"http", "https"} and parts.netloc != "vabotham.com":
                 if link not in DOWNLOAD_EXTERNAL_ALLOWLIST:
                     errors.append(f"/download external link not allowed: {link}")
-            if tag == "a" and (link.lower().endswith(".apk") or "/download/" in link.lower() and link.lower().endswith(".apk")):
-                errors.append(f"/download must not link raw APK: {link}")
+            if tag == "a" and link.lower().endswith(".apk") and link != RELEASE_LATEST_DOWNLOAD + "vabotham-android.apk":
+                errors.append(f"/download APK link must use the signed release alias: {link}")
         for required_link in (
             "https://groups.google.com/g/vabotham-app-testers",
             "https://play.google.com/apps/testing/com.vabotham.app",
+            "https://github.com/vabotham/VaboTham/releases",
+            "https://github.com/vabotham/VaboTham#verifying-downloads",
+            "https://github.com/vabotham/VaboTham/blob/main/packaging/windows/README.md",
+            "https://github.com/vabotham/VaboTham/blob/main/packaging/linux/README.md",
             "/vabotham-minisign.pub",
-            "https://github.com/vabotham/VaboTham/releases/latest",
-            "https://github.com/vabotham/VaboTham/releases/latest/download/SHA256SUMS.txt",
-            "https://github.com/vabotham/VaboTham/releases/latest/download/SHA256SUMS.txt.minisig",
-        ):
-            if required_link not in [raw.strip() for _, _, raw in download_parser.links]:
+        ) + tuple(RELEASE_LATEST_DOWNLOAD + name for name in DOWNLOAD_DIRECT_FILES):
+            if required_link not in download_links:
                 errors.append(f"/download missing link: {required_link}")
     if not VERIFY_PUBLIC_KEY.is_file() or not REPO_PUBLIC_KEY.is_file():
         errors.append("minisign public key must exist in both web/site and tools/release")
