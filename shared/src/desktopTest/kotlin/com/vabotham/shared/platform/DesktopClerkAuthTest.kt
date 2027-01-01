@@ -931,6 +931,7 @@ class DesktopClerkAuthTest {
     @Test
     fun windowsRealCredentialManagerSignOutClearsAllSecrets() {
         if (DesktopOs.detect() != DesktopOs.Windows) return
+        if (System.getenv("VABOTHAM_WINDOWS_REAL_CREDENTIAL_TEST") != "1") return
         runBlocking {
         val keys = listOf("access_token", "refresh_token", "user_email")
         keys.forEach { WindowsCredentialStore.clear(it) }

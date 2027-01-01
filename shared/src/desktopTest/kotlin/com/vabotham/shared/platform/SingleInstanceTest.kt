@@ -263,9 +263,12 @@ class SingleInstanceTest {
         val server = primary.listen {}
         try {
             assertTrue(server != null)
-            assertTrue(SingleInstance(env = env, os = DesktopOs.Windows).isAnotherInstanceRunning())
+            val probe = SingleInstance(env = env, os = DesktopOs.Windows)
+            assertTrue(probe.isAnotherInstanceRunning())
+            assertEquals(null, probe.withPrimaryLock { "should-not-run" })
             server.close()
             assertFalse(SingleInstance(env = env, os = DesktopOs.Windows).isAnotherInstanceRunning())
+            assertEquals("ran", SingleInstance(env = env, os = DesktopOs.Windows).withPrimaryLock { "ran" })
         } finally {
             server?.close()
             primary.cleanup()

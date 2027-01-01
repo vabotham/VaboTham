@@ -457,6 +457,24 @@ class SingleInstance(
         }
     }
 
+    /**
+     * Runs [block] while holding the Windows primary lock and releases the probe lock file afterwards.
+     * Returns null if another primary holds the lock.
+     */
+    fun <T> withPrimaryLock(block: () -> T): T? {
+        if (os != DesktopOs.Windows) return block()
+        if (!tryAcquireWindowsLock()) return null
+        return try {
+            block()
+        } finally {
+            releaseWindowsLock()
+            try { Files.deleteIfExists(windowsLockFile.toPath()) } catch (_: Exception) {}
+            try {
+                if (paths.runtimeDir.listFiles()?.isEmpty() == true) paths.runtimeDir.delete()
+            } catch (_: Exception) {}
+        }
+    }
+
     /** Non-destructive probe used by cleanup mode to refuse touching data while a primary is running. */
     fun isAnotherInstanceRunning(): Boolean {
         if (os != DesktopOs.Windows) return false

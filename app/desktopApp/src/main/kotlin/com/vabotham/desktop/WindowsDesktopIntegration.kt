@@ -1,6 +1,7 @@
 package com.vabotham.desktop
 
 import com.vabotham.shared.platform.UriRegistrationResult
+import com.vabotham.shared.platform.WindowsRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -96,8 +97,11 @@ internal object WindowsDesktopIntegration {
     }
 
     internal fun removeUriHandlerRegistration(
-        commandRunner: (List<String>) -> CommandResult = ::runCommand,
+        commandRunner: ((List<String>) -> CommandResult)? = null,
     ): Boolean {
+        if (commandRunner == null) {
+            return WindowsRegistry.deleteCurrentUserKeyTree("Software\\Classes\\vabotham")
+        }
         val query = commandRunner(listOf("reg.exe", "query", ROOT_KEY))
         if (query.exitCode != 0) return query.exitCode == 1
         return commandRunner(listOf("reg.exe", "delete", ROOT_KEY, "/f")).exitCode == 0

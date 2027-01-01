@@ -4,9 +4,11 @@ import com.vabotham.shared.platform.DesktopOs
 import com.vabotham.shared.platform.DesktopPaths
 import com.vabotham.shared.platform.SecretReadResult
 import com.vabotham.shared.platform.SecretStore
+import com.vabotham.shared.platform.SingleInstance
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -78,6 +80,39 @@ class WindowsDesktopCleanupTest {
             assertFalse(
                 WindowsDesktopCleanup.cleanup(env=env, userHome=root.absolutePath, secretStore=goodStore, commandRunner=failingDeleteRunner),
             )
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun cleanupUnderPrimaryLockPreservesLockThenRemovesIt() {
+        val root = Files.createTempDirectory("vabotham-win-cleanup-lock").toFile()
+        val env = mapOf(
+            "APPDATA" to File(root, "Roaming").apply { mkdirs() }.absolutePath,
+            "LOCALAPPDATA" to File(root, "Local").apply { mkdirs() }.absolutePath,
+        )
+        val paths = DesktopPaths(DesktopOs.Windows, env)
+        val (store, _) = fakeStore()
+        val runner: (List<String>) -> WindowsDesktopIntegration.CommandResult = {
+            WindowsDesktopIntegration.CommandResult(0, "")
+        }
+        try {
+            val result = SingleInstance(env = env, os = DesktopOs.Windows).withPrimaryLock {
+                paths.cacheRootDir.mkdirs()
+                File(paths.cacheRootDir, "logs").apply { mkdirs() }
+                File(paths.cacheRootDir, "logs/app.log").writeText("log")
+                WindowsDesktopCleanup.cleanup(
+                    env = env,
+                    userHome = root.absolutePath,
+                    secretStore = store,
+                    commandRunner = runner,
+                    preserveLockFile = true,
+                )
+            }
+            assertEquals(true, result)
+            assertFalse(paths.cacheRootDir.exists(), "lock file and empty runtime dir should be removed after cleanup")
+            assertFalse(paths.configDir.exists())
         } finally {
             root.deleteRecursively()
         }

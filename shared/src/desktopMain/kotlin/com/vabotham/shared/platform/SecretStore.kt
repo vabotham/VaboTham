@@ -29,7 +29,8 @@ internal sealed interface SecretToolCommandResult {
 
 private const val SECRET_TOOL_SCHEMA = "com.vabotham.auth"
 
-private fun isSecretToolNotFoundExit(code: Int): Boolean = code == 0 || code == 1
+private fun isSecretToolNotFound(result: SecretToolCommandResult.Completed): Boolean =
+    result.output.isEmpty() && (result.exitCode == 0 || result.exitCode == 1)
 
 internal fun readSecretToolResult(
     key: String,
@@ -42,7 +43,7 @@ internal fun readSecretToolResult(
             if (first.exitCode == 0 && first.output.isNotEmpty()) {
                 return SecretReadResult.Found(first.output)
             }
-            if (!isSecretToolNotFoundExit(first.exitCode)) return SecretReadResult.Unavailable
+            if (!isSecretToolNotFound(first)) return SecretReadResult.Unavailable
         }
     }
     val fallback = runner(listOf("secret-tool", "lookup", "key", key), null)
@@ -50,7 +51,7 @@ internal fun readSecretToolResult(
         SecretToolCommandResult.Failed -> SecretReadResult.Unavailable
         is SecretToolCommandResult.Completed -> when {
             fallback.exitCode == 0 && fallback.output.isNotEmpty() -> SecretReadResult.Found(fallback.output)
-            isSecretToolNotFoundExit(fallback.exitCode) -> SecretReadResult.Missing
+            isSecretToolNotFound(fallback) -> SecretReadResult.Missing
             else -> SecretReadResult.Unavailable
         }
     }
@@ -63,7 +64,8 @@ internal fun clearSecretToolResult(
 ): Boolean {
     fun success(result: SecretToolCommandResult): Boolean = when (result) {
         SecretToolCommandResult.Failed -> false
-        is SecretToolCommandResult.Completed -> result.exitCode == 0 || result.exitCode == 1
+        is SecretToolCommandResult.Completed ->
+            result.output.isEmpty() && (result.exitCode == 0 || result.exitCode == 1)
     }
     val schema = runner(listOf("secret-tool", "clear", "xdg:schema", SECRET_TOOL_SCHEMA, "key", key), null)
     val legacy = runner(listOf("secret-tool", "clear", "key", key), null)

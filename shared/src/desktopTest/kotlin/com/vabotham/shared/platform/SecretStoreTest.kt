@@ -101,6 +101,15 @@ class SecretStoreTest {
                 SecretToolCommandResult.Completed(2, "error"),
             ),
         )
+        assertIs<SecretReadResult.Unavailable>(
+            result(SecretToolCommandResult.Completed(1, "secret-tool: Could not connect: No such file or directory")),
+        )
+        assertIs<SecretReadResult.Unavailable>(
+            result(
+                SecretToolCommandResult.Completed(1, ""),
+                SecretToolCommandResult.Completed(1, "secret-tool: Could not connect"),
+            ),
+        )
     }
 
     @Test
@@ -117,5 +126,17 @@ class SecretStoreTest {
         assertFalse(clear(SecretToolCommandResult.Completed(0, ""), SecretToolCommandResult.Completed(2, "error")))
         assertFalse(clear(SecretToolCommandResult.Failed, SecretToolCommandResult.Completed(0, "")))
         assertFalse(clear(SecretToolCommandResult.Completed(0, ""), SecretToolCommandResult.Failed))
+        assertFalse(
+            clear(
+                SecretToolCommandResult.Completed(1, "secret-tool: Could not connect: No such file or directory"),
+                SecretToolCommandResult.Completed(1, "secret-tool: Could not connect: No such file or directory"),
+            ),
+        )
+        assertFalse(
+            clear(
+                SecretToolCommandResult.Completed(0, ""),
+                SecretToolCommandResult.Completed(1, "secret-tool: Could not connect"),
+            ),
+        )
     }
 }

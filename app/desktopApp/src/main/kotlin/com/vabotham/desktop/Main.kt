@@ -110,11 +110,14 @@ fun main(args: Array<String>) {
     val startupDeepLink = args.firstOrNull { it.startsWith("vabotham://") }
     val os = DesktopOs.detect()
     if (os == DesktopOs.Windows && args.contains(WindowsDesktopCleanup.ARG)) {
-        if (SingleInstance(os = os).isAnotherInstanceRunning()) {
+        val cleanupResult = SingleInstance(os = os).withPrimaryLock {
+            WindowsDesktopCleanup.cleanup(preserveLockFile = true)
+        }
+        if (cleanupResult == null) {
             System.err.println("Close VaboTham before running --cleanup-user-data.")
             exitProcess(1)
         }
-        exitProcess(if (WindowsDesktopCleanup.cleanup()) 0 else 1)
+        exitProcess(if (cleanupResult) 0 else 1)
     }
     val singleInstance = SingleInstance(os = os)
     when (singleInstance.launch(startupDeepLink)) {

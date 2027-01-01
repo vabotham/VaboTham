@@ -19,6 +19,7 @@ internal object WindowsDesktopCleanup {
         userHome: String = System.getProperty("user.home", ""),
         secretStore: SecretStore = WindowsCredentialStore,
         commandRunner: ((List<String>) -> WindowsDesktopIntegration.CommandResult)? = null,
+        preserveLockFile: Boolean = false,
     ): Boolean {
         val paths = DesktopPaths(DesktopOs.Windows, env, userHome)
         var allClean = true
@@ -26,12 +27,13 @@ internal object WindowsDesktopCleanup {
             if (!clearSecretWithRetry(secretStore, key)) allClean = false
         }
         if (!deleteRecursively(paths.configDir)) allClean = false
-        if (!deleteRecursively(paths.cacheRootDir)) allClean = false
-        val removedRegistry = if (commandRunner != null) {
-            WindowsDesktopIntegration.removeUriHandlerRegistration(commandRunner)
+        val cacheClean = if (preserveLockFile) {
+            deleteContentsExcept(paths.cacheRootDir, paths.singleInstanceLockFile)
         } else {
-            WindowsDesktopIntegration.removeUriHandlerRegistration()
+            deleteRecursively(paths.cacheRootDir)
         }
+        if (!cacheClean) allClean = false
+        val removedRegistry = WindowsDesktopIntegration.removeUriHandlerRegistration(commandRunner)
         if (!removedRegistry) allClean = false
         return allClean
     }
@@ -41,6 +43,15 @@ internal object WindowsDesktopCleanup {
             if (secretStore.clear(key)) return true
         }
         return false
+    }
+
+    private fun deleteContentsExcept(dir: File, keep: File): Boolean {
+        if (!dir.exists()) return true
+        var ok = true
+        dir.listFiles()?.forEach { child ->
+            if (child.absoluteFile != keep.absoluteFile && !deleteRecursively(child)) ok = false
+        }
+        return ok
     }
 
     private fun deleteRecursively(file: File): Boolean {
