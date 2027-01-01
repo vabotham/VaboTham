@@ -137,6 +137,7 @@ class WindowsDesktopIntegrationTest {
     @Test
     fun realHkcuRegistrationReadbackOnWindows() {
         if (DesktopOs.detect() != DesktopOs.Windows) return
+        if (System.getenv("VABOTHAM_WINDOWS_REAL_REGISTRY_TEST") != "1") return
         val dir = Files.createTempDirectory("vabotham-win-uri-real").toFile()
         val commands = mutableListOf<String>()
         val realRunner: (List<String>) -> WindowsDesktopIntegration.CommandResult = { args ->

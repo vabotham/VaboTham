@@ -96,6 +96,7 @@ jobs:
     timeout-minutes: 45
     env:
       VABOTHAM_WINDOWS_REAL_CREDENTIAL_TEST: "1"
+      VABOTHAM_WINDOWS_REAL_REGISTRY_TEST: "1"
     defaults:
       run:
         shell: bash
