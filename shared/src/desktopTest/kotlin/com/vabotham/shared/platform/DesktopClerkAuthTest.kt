@@ -905,6 +905,7 @@ class DesktopClerkAuthTest {
     fun explicitWindowsOsSelectsWindowsCredentialStoreByDefault() {
         val stateDir = java.nio.file.Files.createTempDirectory("vabotham-auth-windows-default").toFile()
         try {
+            var opened = false
             val auth = DesktopClerkAuth(
                 config = DesktopConfig(
                     serverUrl = "https://api.vabotham.com",
@@ -912,11 +913,16 @@ class DesktopClerkAuthTest {
                     clerkClientId = "client-1",
                 ),
                 stateDirOverride = stateDir,
-                openBrowser = {},
+                openBrowser = { opened = true },
                 os = DesktopOs.Windows,
             )
             auth.beginSignIn()
-            assertEquals(uiMessage(UiMessageKey.AuthKeyringUnavailable), auth.errorMessage.value)
+            if (DesktopOs.detect() == DesktopOs.Windows) {
+                assertTrue(opened, "Windows Credential Manager should be selected by default")
+                assertEquals(AuthState.SigningIn, auth.state.value)
+            } else {
+                assertEquals(uiMessage(UiMessageKey.AuthKeyringUnavailable), auth.errorMessage.value)
+            }
         } finally {
             stateDir.deleteRecursively()
         }

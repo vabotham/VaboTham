@@ -13,8 +13,8 @@ RELEASE = ROOT / ".github" / "workflows" / "release.yml"
 
 def main() -> int:
     errors: list[str] = []
-    ci = CI.read_text(encoding="utf-8")
-    release = RELEASE.read_text(encoding="utf-8")
+    ci = CI.read_text(encoding="utf-8").replace("\r\n", "\n")
+    release = RELEASE.read_text(encoding="utf-8").replace("\r\n", "\n")
 
     for needle in (
         "name: Windows Desktop Build & Tests",
