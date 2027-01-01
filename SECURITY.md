@@ -6,7 +6,6 @@
 | --- | --- |
 | Hosted service (`vabotham.com`) | Yes |
 | `main` branch & latest non-prerelease release | Yes |
-| Historical `*-preview` tags | No |
 
 ## Reporting a Vulnerability
 

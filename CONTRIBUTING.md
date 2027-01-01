@@ -2,11 +2,18 @@
 
 Thank you for your interest in contributing! Please read the guidelines below before opening a pull request.
 
-## Before You Start
+## Quick Start
 
-1. Read the root [`AGENTS.md`](AGENTS.md) for the always-on contract, quick checks, contextual doc dispatch, and mandatory skill triggers (nested `AGENTS.md` files also apply inside `server/`, `app/androidApp/`, `web/`, and `app/webApp/`).
-2. Consult the relevant sections of [`.llm/DEV.md`](.llm/DEV.md), [`.llm/FEATURE.md`](.llm/FEATURE.md), and [`.llm/ARCH.md`](.llm/ARCH.md) on demand (use [`.llm/AGENTS.md`](.llm/AGENTS.md) as the section map and boundary reference); use the matching skill in [`.agents/skills/`](.agents/skills/) for repeatable workflows.
-3. Work from a feature branch (never push directly to `main`), follow [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), and use [GitHub Discussions](https://github.com/vabotham/VaboTham/discussions) for questions or design ideas.
+1. Read [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) and work from a feature branch (never push directly to `main`).
+2. Make the smallest focused change that solves the issue, then run the relevant checks from [Local Verification Before Pushing](#local-verification-before-pushing).
+3. Open a pull request using the template. For larger features, UI redesigns, or API/schema changes, start a thread in [GitHub Discussions (Ideas)](https://github.com/vabotham/VaboTham/discussions/categories/ideas) or open an issue first.
+4. For questions, setup help, or self-hosting guidance, use [GitHub Discussions](https://github.com/vabotham/VaboTham/discussions).
+
+## Repository Map & Agent Docs
+
+- **New to the codebase?** Start with [`README.md`](README.md), then read the relevant sections of [`.llm/ARCH.md`](.llm/ARCH.md) and [`.llm/FEATURE.md`](.llm/FEATURE.md).
+- **Detailed engineering rules:** See [`.llm/DEV.md`](.llm/DEV.md); use [`.llm/AGENTS.md`](.llm/AGENTS.md) as the section map and boundary reference.
+- **Using an AI coding agent?** Follow the root [`AGENTS.md`](AGENTS.md) always-on contract and matching skill in [`.agents/skills/`](.agents/skills/). Nested `AGENTS.md` files also apply inside `server/`, `app/androidApp/`, `web/`, and `app/webApp/`.
 
 ## Scope & Review Policy
 
