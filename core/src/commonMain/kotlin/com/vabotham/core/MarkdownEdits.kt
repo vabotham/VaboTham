@@ -804,7 +804,7 @@ object MarkdownEdits {
                     i = inline.spanEnd
                     continue
                 }
-                val ref = parseReferenceLink(text, i + 1, to, definitions)
+                val ref = parseReferenceLink(text, i + 1, to, definitions, requireDefinition = false)
                 if (ref != null) {
                     out += ProtectedSpan(i, ref)
                     i = ref
@@ -994,10 +994,11 @@ object MarkdownEdits {
         openBracket: Int,
         limit: Int,
         definitions: Set<String>,
+        requireDefinition: Boolean = true,
     ): Int? {
         val labelClose = findMatchingBracket(text, openBracket, limit) ?: return null
         val label = text.substring(openBracket + 1, labelClose)
-        if (label.isBlank()) return null
+        if (label.isBlank() && requireDefinition) return null
         val next = labelClose + 1
         if (next < limit && text[next] == '[') {
             var i = next + 1
@@ -1012,6 +1013,7 @@ object MarkdownEdits {
                 if (ch == ']') {
                     if (hasUnescapedOpenBracket) return null
                     val refLabel = text.substring(refStart, i)
+                    if (!requireDefinition) return i + 1
                     val effectiveLabel = normalizeReferenceLabel(refLabel.ifBlank { label })
                     return if (effectiveLabel in definitions) i + 1 else null
                 }
@@ -1020,8 +1022,9 @@ object MarkdownEdits {
             }
             return null
         }
-        // Shortcut reference link only if a matching definition exists.
+        // Inline destinations and definitions are not reference links.
         if (next < limit && (text[next] == '(' || text[next] == ':')) return null
+        if (!requireDefinition) return labelClose + 1
         return if (normalizeReferenceLabel(label) in definitions) labelClose + 1 else null
     }
 

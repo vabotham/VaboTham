@@ -239,6 +239,27 @@ class MarkdownCoreParityTest {
     }
 
     @Test
+    fun referenceImageSyntaxIsProtectedWithAndWithoutDefinitions() {
+        val sources = listOf(
+            "![alt][id]",
+            "![alt][id]\n\n[id]: https://example.com/x.png",
+            "![alt][]",
+            "![alt][]\n\n[alt]: https://example.com/x.png",
+            "![alt]",
+            "![alt]\n\n[alt]: https://example.com/x.png",
+            "![][id]",
+        )
+        for (source in sources) {
+            assertIs<MarkdownLinkTarget.Blocked>(MarkdownEdits.linkTarget(source, 2, 5), source)
+            assertIs<MarkdownLinkTarget.Blocked>(MarkdownEdits.linkTarget(source, 2, 2), source)
+            assertNull(MarkdownEdits.toggleBold(source, 2, 5, "bold"), source)
+            assertNull(MarkdownEdits.toggleItalic(source, 2, 5, "italic"), source)
+            assertNull(MarkdownEdits.toggleStrikethrough(source, 2, 5, "strike"), source)
+            assertNull(MarkdownEdits.toggleInlineCode(source, 2, 5, "code"), source)
+        }
+    }
+
+    @Test
     fun linkEditPreservesLabelAndTitleAndRejectsUnbalancedDestination() {
         val text = "[**bold** and `code`](https://example.com \"Title\")"
         val link = assertIs<MarkdownLinkTarget.ExistingInlineLink>(MarkdownEdits.linkTarget(text, 3, 3))
