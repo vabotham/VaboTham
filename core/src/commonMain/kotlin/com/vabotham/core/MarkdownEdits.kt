@@ -1002,6 +1002,7 @@ object MarkdownEdits {
         if (next < limit && text[next] == '[') {
             var i = next + 1
             val refStart = i
+            var hasUnescapedOpenBracket = false
             while (i < limit) {
                 val ch = text[i]
                 if (ch == '\\') {
@@ -1009,10 +1010,12 @@ object MarkdownEdits {
                     continue
                 }
                 if (ch == ']') {
+                    if (hasUnescapedOpenBracket) return null
                     val refLabel = text.substring(refStart, i)
-                    if (refLabel.any { it == '[' || it == ']' }) return null
-                    return i + 1
+                    val effectiveLabel = normalizeReferenceLabel(refLabel.ifBlank { label })
+                    return if (effectiveLabel in definitions) i + 1 else null
                 }
+                if (ch == '[') hasUnescapedOpenBracket = true
                 i++
             }
             return null

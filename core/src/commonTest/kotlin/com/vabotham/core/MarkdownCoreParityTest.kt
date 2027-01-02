@@ -184,10 +184,14 @@ class MarkdownCoreParityTest {
         assertIs<MarkdownLinkTarget.Blocked>(MarkdownEdits.linkTarget("see [docs](https://example.com) trailing", 3, 20))
         assertIs<MarkdownLinkTarget.Blocked>(MarkdownEdits.linkTarget("[a](https://a.example) [b](https://b.example)", 0, 24))
 
-        // Reference-style links are protected; shortcut only when definition exists.
+        // Reference-style links are protected only when matching definitions exist.
         val ref = "[foo][id]\n\n[id]: https://example.com"
         assertIs<MarkdownLinkTarget.Blocked>(MarkdownEdits.linkTarget(ref, 2, 2))
         assertIs<MarkdownLinkTarget.Blocked>(MarkdownEdits.linkTarget(ref, 0, 10))
+        assertIs<MarkdownLinkTarget.NewLink>(MarkdownEdits.linkTarget("[foo][id]", 2, 2))
+        val collapsedRef = "[foo][]\n\n[foo]: https://example.com"
+        assertIs<MarkdownLinkTarget.Blocked>(MarkdownEdits.linkTarget(collapsedRef, 2, 2))
+        assertIs<MarkdownLinkTarget.NewLink>(MarkdownEdits.linkTarget("[foo][]", 2, 2))
         val shortcut = "[Foo  Bar]\n\n[foo bar]: https://example.com"
         assertIs<MarkdownLinkTarget.Blocked>(MarkdownEdits.linkTarget(shortcut, 2, 4))
         assertIs<MarkdownLinkTarget.NewLink>(MarkdownEdits.linkTarget("[Foo  Bar]", 2, 4))
@@ -222,6 +226,9 @@ class MarkdownCoreParityTest {
         // Escaped bracket labels use the same normalization as the preview parser.
         val escapedLabel = "[a\\]b]\n\n[a\\]b]: https://example.com"
         assertIs<MarkdownLinkTarget.Blocked>(MarkdownEdits.linkTarget(escapedLabel, 2, 2))
+        val escapedFullReference = "[x][a\\]b]\n\n[a\\]b]: https://example.com"
+        assertIs<MarkdownLinkTarget.Blocked>(MarkdownEdits.linkTarget(escapedFullReference, 1, 1))
+        assertIs<MarkdownLinkTarget.NewLink>(MarkdownEdits.linkTarget("[x][a\\]b]", 1, 1))
         // Code span scanning ignores backslashes for closing-backtick matching.
         val codeWithSlash = "`a\\` [x](https://example.com)"
         assertIs<MarkdownLinkTarget.ExistingInlineLink>(MarkdownEdits.linkTarget(codeWithSlash, 6, 6))

@@ -250,10 +250,7 @@ fun MarkdownDescriptionSection(
 
     fun apply(result: MarkdownEditResult?) {
         selectionTracker.clearToolbarPress()
-        if (result == null) {
-            selectionTracker.clearRemembered()
-            return
-        }
+        if (result == null) return
         val updated = TextFieldValue(
             text = result.text,
             selection = TextRange(result.selectionStart, result.selectionEnd),

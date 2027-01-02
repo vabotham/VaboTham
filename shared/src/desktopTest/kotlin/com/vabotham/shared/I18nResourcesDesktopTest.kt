@@ -9,6 +9,7 @@ import com.vabotham.shared.i18n.loadFilePickerCopy
 import com.vabotham.shared.platform.DesktopPlatformHooks
 import com.vabotham.shared.ui.components.ClientErrorKey
 import com.vabotham.shared.ui.components.mapClientErrorCode
+import com.vabotham.shared.ui.components.previewMarkdownA11yLabels
 import kotlinx.coroutines.runBlocking
 import java.util.Locale
 import kotlin.test.Test
@@ -125,6 +126,30 @@ class I18nResourcesDesktopTest {
                 Locale.setDefault(Locale.forLanguageTag(tag))
                 assertEquals(title, getString(Res.string.settings_title), "locale $tag")
             }
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
+
+    @Test
+    fun localizedMarkdownA11yLabelsUseActiveLocale() = runBlocking {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("es"))
+            val labels = previewMarkdownA11yLabels(
+                blockquote = getString(Res.string.ui_quote),
+                codeBlock = getString(Res.string.markdown_code_block_label),
+                copyCode = getString(Res.string.markdown_copy_code_label),
+                alert = getString(Res.string.markdown_alert_label),
+            )
+            assertEquals("Cita", labels.blockquote)
+            assertEquals("Bloque de código", labels.codeBlock)
+            assertEquals("Bloque de código", labels.codeBlockWithLanguage("kotlin"))
+            assertEquals("Bloque de código", labels.codeLanguage("kotlin"))
+            assertEquals("Bloque de código", labels.codeFallbackLanguage)
+            assertEquals("Copiar código", labels.copyCode)
+            assertEquals("Alerta", labels.alert("warning"))
+            assertTrue(!labels.codeBlock.contains("Code block"))
         } finally {
             Locale.setDefault(previous)
         }

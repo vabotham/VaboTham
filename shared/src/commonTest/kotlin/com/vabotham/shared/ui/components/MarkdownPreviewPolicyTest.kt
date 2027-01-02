@@ -5,10 +5,14 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import com.mikepenz.markdown.annotator.DefaultAnnotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
+import com.mikepenz.markdown.model.DefaultMarkdownTypography
 import com.mikepenz.markdown.model.ReferenceLinkHandler
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.markdownAnnotator
@@ -67,6 +71,12 @@ class MarkdownPreviewPolicyTest {
             findFirst(child, type)?.let { return it }
         }
         return null
+    }
+
+    private fun findAll(node: ASTNode, type: IElementType, out: MutableList<ASTNode> = mutableListOf()): List<ASTNode> {
+        if (node.type == type) out += node
+        for (child in node.children) findAll(child, type, out)
+        return out
     }
 
     private fun renderFirstParagraph(content: String): AnnotatedString {
@@ -184,10 +194,167 @@ class MarkdownPreviewPolicyTest {
     @Test
     fun taskListMarkersPreserveOrderedNumbersAndUncheckedLiteralText() {
         val (content, taskState) = parseSuccess("1. [x] done\n2. [ ] open\n")
-        val firstCheckbox = assertNotNull(findFirst(taskState.node, GFMTokenTypes.CHECK_BOX))
-        assertEquals("[x]", previewCheckboxText(content, firstCheckbox))
+        val checkboxes = findAll(taskState.node, GFMTokenTypes.CHECK_BOX)
+        assertEquals(listOf("[x]", "[ ]"), checkboxes.map { previewCheckboxText(content, it) })
         assertEquals("1. ", previewListOrderedPrefix(ordered = true, index = 0, initialNumber = 1))
         assertEquals("3. ", previewListOrderedPrefix(ordered = true, index = 2, initialNumber = 1))
         assertEquals(null, previewListOrderedPrefix(ordered = false, index = 0, initialNumber = 1))
+
+        val (orderedContent, orderedState) = parseSuccess("3. [x] three\n4. [ ] four\n")
+        val orderedList = assertNotNull(findFirst(orderedState.node, MarkdownElementTypes.ORDERED_LIST))
+        val items = orderedList.children.filter { it.type == MarkdownElementTypes.LIST_ITEM }
+        val initial = previewListInitialNumber(items, orderedContent)
+        assertEquals(3, initial)
+        assertEquals("3. ", previewListOrderedPrefix(ordered = true, index = 0, initialNumber = initial))
+        assertEquals("4. ", previewListOrderedPrefix(ordered = true, index = 1, initialNumber = initial))
+    }
+
+    @Test
+    fun fencedCodeExtractionPreservesIndentationAndHandlesContainerAndLineEndingCases() {
+        fun extract(source: String): String {
+            val normalized = normalizeMarkdownLineEndings(source)
+            val (content, state) = parseSuccess(normalized)
+            val node = assertNotNull(findFirst(state.node, MarkdownElementTypes.CODE_FENCE))
+            return codeFenceText(content, node)
+        }
+
+        assertEquals("  indented\n    more", extract("```\n  indented\n    more\n```"))
+        assertEquals("  indented\n    more", extract("```\n  indented\n    more"))
+        assertEquals("  indented\n    more", extract("```\n  indented\n    more\n"))
+        assertEquals("", extract("```\n```"))
+        assertEquals("", extract("```\n\n```"))
+        assertEquals("val x = 1", extract("```kotlin\nval x = 1\n```"))
+        assertEquals("line1\nline2\n\nline4", extract("```\nline1\nline2\n\nline4\n```"))
+        assertEquals("   ", extract("```\n   \n```"))
+        assertEquals("  indented\n    more", extract("  ```\n    indented\n      more\n  ```"))
+        assertEquals("> literal\ncode", extract("> ```\n> > literal\n> code\n> ```"))
+        assertEquals("  indented\n    more", extract("~~~\n  indented\n    more\n~~~"))
+        assertEquals("code\n  more", extract("- item\n\n  ```\n  code\n    more\n  ```"))
+        assertEquals("code\n  more", extract("1. item\n\n   ```\n   code\n     more\n   ```"))
+        assertEquals("code\n  more", extract("- outer\n  - inner\n\n    ```\n    code\n      more\n    ```"))
+        assertEquals("code\n  more", extract("> - item\n>\n>   ```\n>   code\n>     more\n>   ```"))
+        assertEquals("code\n\n  more", extract("- item\n\n  ```\n  code\n\n    more\n  ```"))
+        assertEquals("code", extract("```\r\ncode\r\n```\r\n"))
+        assertEquals("a\nb", extract("```\r\na\r\nb\r\n```"))
+        assertEquals("a\nb", extract("```\r\na\r\nb"))
+        assertEquals("", extract("```\r\n```"))
+        assertEquals("code", extract("> ```\r\n> code\r\n> ```"))
+        assertEquals("a\nb", extract("```\r\na\r\nb\r\n```\r\n"))
+    }
+
+    @Test
+    fun indentedCodeExtractionRemovesOnlySyntaxIndent() {
+        fun extract(source: String): String {
+            val normalized = normalizeMarkdownLineEndings(source)
+            val (content, state) = parseSuccess(normalized)
+            val node = assertNotNull(findFirst(state.node, MarkdownElementTypes.CODE_BLOCK))
+            return codeBlockText(content, node)
+        }
+
+        assertEquals("  all six\n    more eight", extract("      all six\n        more eight\n"))
+        assertEquals("code\n\nmore", extract("    code\n\n    more\n"))
+        assertEquals("code", extract("    code\n"))
+        assertEquals("code\nmore", extract("- item\n\n      code\n      more"))
+        assertEquals("code\n\nmore", extract("- item\n\n      code\n\n      more"))
+        assertEquals("code\nmore", extract("1. item\n\n       code\n       more"))
+        assertEquals("code\nmore", extract("> - item\n>\n>       code\n>       more"))
+        assertEquals("a\nb", extract("    a\r\n    b\r\n"))
+    }
+
+    @Test
+    fun customDispositionRecursesCompositesAndEmitsRawLeaves() {
+        val (paragraphContent, paragraphState) = parseSuccess("plain text")
+        val paragraph = assertNotNull(findFirst(paragraphState.node, MarkdownElementTypes.PARAGRAPH))
+        assertEquals(
+            PreviewCustomDisposition.Recurse,
+            previewCustomDisposition(MarkdownElementTypes.PARAGRAPH, paragraph),
+        )
+        assertEquals(paragraph.children, previewCustomRecursionChildren(MarkdownElementTypes.PARAGRAPH, paragraph))
+        assertEquals(null, previewCustomRawText(paragraphContent, MarkdownElementTypes.PARAGRAPH, paragraph))
+
+        val textNode = assertNotNull(findFirst(paragraphState.node, MarkdownTokenTypes.TEXT))
+        assertEquals(
+            PreviewCustomDisposition.RawLeaf,
+            previewCustomDisposition(MarkdownTokenTypes.TEXT, textNode),
+        )
+        assertEquals("plain text", previewCustomRawText(paragraphContent, MarkdownTokenTypes.TEXT, textNode))
+        assertTrue(previewCustomRecursionChildren(MarkdownTokenTypes.TEXT, textNode).isEmpty())
+
+        val htmlContent = "<div>raw</div>\n"
+        val (_, htmlState) = parseSuccess(htmlContent)
+        val htmlBlock = assertNotNull(findFirst(htmlState.node, MarkdownElementTypes.HTML_BLOCK))
+        assertEquals(
+            PreviewCustomDisposition.LiteralSource,
+            previewCustomDisposition(MarkdownElementTypes.HTML_BLOCK, htmlBlock),
+        )
+        assertEquals(
+            "<div>raw</div>",
+            previewCustomRawText(htmlContent, MarkdownElementTypes.HTML_BLOCK, htmlBlock),
+        )
+    }
+
+    @Test
+    fun quoteTypographyAndLocalizedAccessibilityLabelsUseConfiguredValues() {
+        val base = DefaultMarkdownTypography(
+            h1 = TextStyle(color = Color.Black, fontWeight = FontWeight.Bold),
+            h2 = TextStyle.Default,
+            h3 = TextStyle.Default,
+            h4 = TextStyle.Default,
+            h5 = TextStyle.Default,
+            h6 = TextStyle.Default,
+            text = TextStyle.Default,
+            code = TextStyle(color = Color.Green),
+            inlineCode = TextStyle(color = Color.Cyan),
+            quote = TextStyle.Default,
+            paragraph = TextStyle.Default,
+            ordered = TextStyle.Default,
+            bullet = TextStyle.Default,
+            list = TextStyle.Default,
+            textLink = TextLinkStyles(style = SpanStyle(color = Color.Blue)),
+            table = TextStyle(color = Color.Yellow),
+            alertTitle = TextStyle(color = Color.Magenta),
+        )
+        val quote = previewQuoteTypography(base, Color.Red)
+        listOf(
+            quote.h1,
+            quote.h2,
+            quote.h3,
+            quote.h4,
+            quote.h5,
+            quote.h6,
+            quote.text,
+            quote.quote,
+            quote.paragraph,
+            quote.ordered,
+            quote.bullet,
+            quote.list,
+        ).forEach { style ->
+            assertEquals(Color.Red, style.color)
+            assertEquals(FontStyle.Italic, style.fontStyle)
+        }
+        assertEquals(base.code, quote.code)
+        assertEquals(base.inlineCode, quote.inlineCode)
+        assertEquals(base.textLink, quote.textLink)
+        assertEquals(base.table, quote.table)
+        assertEquals(base.alertTitle, quote.alertTitle)
+
+        val bar = previewQuoteBarStyle(base.quote, Color.Blue)
+        assertEquals(Color.Blue, bar.color)
+        assertEquals(FontStyle.Italic, bar.fontStyle)
+
+        val labels = previewMarkdownA11yLabels(
+            blockquote = "Cita",
+            codeBlock = "Bloque de código",
+            copyCode = "Copiar código",
+            alert = "Alerta",
+        )
+        assertEquals("Cita", labels.blockquote)
+        assertEquals("Bloque de código", labels.codeBlock)
+        assertEquals("Bloque de código", labels.codeBlockWithLanguage("kotlin"))
+        assertEquals("Bloque de código", labels.codeLanguage("kotlin"))
+        assertEquals("Bloque de código", labels.codeFallbackLanguage)
+        assertEquals("Copiar código", labels.copyCode)
+        assertEquals("Alerta", labels.alert("warning"))
+        assertFalse(labels.codeBlock.contains("Code block"))
     }
 }

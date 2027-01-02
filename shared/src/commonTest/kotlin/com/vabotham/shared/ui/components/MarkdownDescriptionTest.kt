@@ -135,6 +135,20 @@ class MarkdownDescriptionTest {
     }
 
     @Test
+    fun selectionTrackerKeepsRememberedSelectionAfterNoOpToolbarAction() {
+        val tracker = MarkdownSelectionTracker()
+        val selected = TextFieldValue("**word**", TextRange(2, 6))
+        tracker.onValueChange(selected)
+        tracker.captureToolbarPress(selected)
+        val collapsed = TextFieldValue(selected.text, TextRange(6))
+        tracker.onValueChange(collapsed)
+
+        // A no-op toolbar action clears only the pointer snapshot, preserving the selection.
+        tracker.clearToolbarPress()
+        assertEquals(TextRange(2, 6), tracker.resolve(collapsed))
+    }
+
+    @Test
     fun selectionTrackerNormalizesReversedSelectionsAndUpdatesAfterApply() {
         val tracker = MarkdownSelectionTracker()
         val reversed = TextFieldValue("abcdef", TextRange(4, 1))

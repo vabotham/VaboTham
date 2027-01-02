@@ -2,6 +2,7 @@ package com.vabotham.shared.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.CollectionInfo
@@ -59,6 +61,7 @@ import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
 import com.mikepenz.markdown.model.DefaultMarkdownTypography
 import com.mikepenz.markdown.model.MarkdownA11yLabels
+import com.mikepenz.markdown.model.MarkdownTypography
 import com.mikepenz.markdown.model.NoOpImageTransformerImpl
 import com.mikepenz.markdown.model.ReferenceLinkHandler
 import com.mikepenz.markdown.model.ReferenceLinkHandlerImpl
@@ -116,9 +119,10 @@ fun MarkdownPreview(
         return
     }
 
-    val state = remember(markdown) {
+    val normalizedMarkdown = remember(markdown) { normalizeMarkdownLineEndings(markdown) }
+    val state = remember(normalizedMarkdown) {
         parseMarkdown(
-            content = markdown,
+            content = normalizedMarkdown,
             referenceLinkHandler = NormalizingReferenceLinkHandler(),
         )
     }
@@ -219,21 +223,18 @@ fun MarkdownPreview(
         }
     }
     val a11yLabels = remember(uiQuote, codeBlockLabel, copyCodeLabel, alertLabel) {
-        MarkdownA11yLabels(
+        previewMarkdownA11yLabels(
             blockquote = uiQuote,
             codeBlock = codeBlockLabel,
-            codeBlockWithLanguage = { codeBlockLabel },
-            codeLanguage = { codeBlockLabel },
-            codeFallbackLanguage = codeBlockLabel,
             copyCode = copyCodeLabel,
-            alert = { alertLabel },
+            alert = alertLabel,
         )
     }
 
     val body: @Composable () -> Unit = {
         when (state) {
             is State.Error -> Text(
-                text = markdown,
+                text = normalizedMarkdown,
                 style = bodyStyle,
                 modifier = modifier,
             )
@@ -549,36 +550,60 @@ private fun stripAngleBrackets(raw: String): String {
     }
 }
 
-@Composable
-private fun PreviewBlockQuote(model: MarkdownComponentModel) {
-    val c = KntTheme.colors
-    val base = LocalMarkdownTypography.current
-    val quoteBody = base.text.copy(color = c.textSecondary, fontStyle = FontStyle.Italic)
-    fun quoteHeading(style: TextStyle) = style.copy(color = c.textSecondary, fontStyle = FontStyle.Italic)
-    val quoteTypography = DefaultMarkdownTypography(
-        h1 = quoteHeading(base.h1),
-        h2 = quoteHeading(base.h2),
-        h3 = quoteHeading(base.h3),
-        h4 = quoteHeading(base.h4),
-        h5 = quoteHeading(base.h5),
-        h6 = quoteHeading(base.h6),
-        text = quoteBody,
-        quote = quoteBody,
+internal fun previewMarkdownA11yLabels(
+    blockquote: String,
+    codeBlock: String,
+    copyCode: String,
+    alert: String,
+): MarkdownA11yLabels = MarkdownA11yLabels(
+    blockquote = blockquote,
+    codeBlock = codeBlock,
+    codeBlockWithLanguage = { codeBlock },
+    codeLanguage = { codeBlock },
+    codeFallbackLanguage = codeBlock,
+    copyCode = copyCode,
+    alert = { alert },
+)
+
+internal fun previewQuoteTypography(
+    base: MarkdownTypography,
+    quoteColor: Color,
+): DefaultMarkdownTypography {
+    fun quoteStyle(style: TextStyle) = style.copy(color = quoteColor, fontStyle = FontStyle.Italic)
+    return DefaultMarkdownTypography(
+        h1 = quoteStyle(base.h1),
+        h2 = quoteStyle(base.h2),
+        h3 = quoteStyle(base.h3),
+        h4 = quoteStyle(base.h4),
+        h5 = quoteStyle(base.h5),
+        h6 = quoteStyle(base.h6),
+        text = quoteStyle(base.text),
+        quote = quoteStyle(base.quote),
         code = base.code,
         inlineCode = base.inlineCode,
-        paragraph = quoteBody,
-        ordered = quoteBody,
-        bullet = quoteBody,
-        list = quoteBody,
+        paragraph = quoteStyle(base.paragraph),
+        ordered = quoteStyle(base.ordered),
+        bullet = quoteStyle(base.bullet),
+        list = quoteStyle(base.list),
         textLink = base.textLink,
         table = base.table,
         alertTitle = base.alertTitle,
     )
+}
+
+internal fun previewQuoteBarStyle(base: TextStyle, borderColor: Color): TextStyle =
+    base.copy(color = borderColor, fontStyle = FontStyle.Italic)
+
+@Composable
+private fun PreviewBlockQuote(model: MarkdownComponentModel) {
+    val c = KntTheme.colors
+    val base = LocalMarkdownTypography.current
+    val quoteTypography = previewQuoteTypography(base, c.textSecondary)
     CompositionLocalProvider(LocalMarkdownTypography provides quoteTypography) {
         MarkdownBlockQuote(
             content = model.content,
             node = model.node,
-            style = base.quote.copy(color = c.borderStrong, fontStyle = FontStyle.Italic),
+            style = previewQuoteBarStyle(base.quote, c.borderStrong),
         )
     }
 }
@@ -623,6 +648,16 @@ internal fun previewCheckboxText(content: String, node: ASTNode): String =
 internal fun previewListOrderedPrefix(ordered: Boolean, index: Int, initialNumber: Int): String? =
     if (ordered) "${initialNumber + index}. " else null
 
+internal fun previewListInitialNumber(itemNodes: List<ASTNode>, content: String): Int =
+    itemNodes.firstOrNull()
+        ?.children
+        ?.firstOrNull()
+        ?.getTextInNode(content)
+        ?.takeWhile(Char::isDigit)
+        ?.toString()
+        ?.toIntOrNull()
+        ?: 1
+
 @Composable
 private fun PreviewList(model: MarkdownComponentModel, ordered: Boolean) {
     val c = KntTheme.colors
@@ -633,16 +668,7 @@ private fun PreviewList(model: MarkdownComponentModel, ordered: Boolean) {
     val content = model.content
     val itemNodes = model.node.children.filter { it.type == MarkdownElementTypes.LIST_ITEM }
     if (itemNodes.isEmpty()) return
-    val initialNumber = if (ordered) {
-        itemNodes.first().children.firstOrNull()
-            ?.getTextInNode(content)
-            ?.takeWhile(Char::isDigit)
-            ?.toString()
-            ?.toIntOrNull()
-            ?: 1
-    } else {
-        1
-    }
+    val initialNumber = if (ordered) previewListInitialNumber(itemNodes, content) else 1
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -761,7 +787,11 @@ private fun PreviewCodeBlock(code: String, contentDescription: String) {
             .clip(RoundedCornerShape(6.dp))
             .background(c.surfaceAlt)
             .border(1.dp, c.borderSubtle, RoundedCornerShape(6.dp))
-            .semantics { this.contentDescription = contentDescription },
+            .semantics { this.contentDescription = contentDescription }
+            .pointerInput(Unit) {
+                // Keep taps on code inside Preview instead of triggering the parent tap-to-edit gesture.
+                detectTapGestures { }
+            },
     ) {
         Text(
             text = code,
@@ -775,47 +805,137 @@ private fun PreviewCodeBlock(code: String, contentDescription: String) {
     }
 }
 
-private fun codeFenceText(content: String, node: ASTNode): String {
-    val language = node.findChildOfType(MarkdownTokenTypes.FENCE_LANG)?.getTextInNode(content)?.toString()
-    if (node.children.size < 3) return ""
-    val start = node.children[2].startOffset.coerceIn(0, content.length)
-    val minFenceCount = if (language != null && node.children.size > 3) 3 else 2
-    val endNode = node.children[(node.children.size - 2).coerceAtLeast(minFenceCount)]
-    val end = endNode.endOffset.coerceIn(start, content.length)
-    return content.substring(start, end).replaceIndent()
+internal fun normalizeMarkdownLineEndings(markdown: String): String =
+    if ('\r' !in markdown) markdown else markdown.replace("\r\n", "\n").replace('\r', '\n')
+
+internal fun codeFenceText(content: String, node: ASTNode): String {
+    val children = node.children
+    val openingLineEnd = children.indexOfFirst { it.type == MarkdownTokenTypes.EOL }
+    if (openingLineEnd < 0) return ""
+    val hasClosingFence = children.lastOrNull()?.type == MarkdownTokenTypes.CODE_FENCE_END
+    val contentEnd = if (hasClosingFence) children.lastIndex else children.size
+    val builder = StringBuilder()
+    for (index in openingLineEnd + 1 until contentEnd) {
+        val child = children[index]
+        when (child.type) {
+            MarkdownTokenTypes.CODE_FENCE_CONTENT -> builder.append(child.getTextInNode(content))
+            MarkdownTokenTypes.EOL -> builder.append('\n')
+            MarkdownTokenTypes.BLOCK_QUOTE,
+            MarkdownTokenTypes.WHITE_SPACE,
+            -> Unit
+            else -> if (child.children.isEmpty()) builder.append(child.getTextInNode(content))
+        }
+    }
+    val raw = builder.toString().removeOneTrailingLineBreak()
+    val openingFence = children.firstOrNull { it.type == MarkdownTokenTypes.CODE_FENCE_START }
+    val fenceIndent = openingFence?.getTextInNode(content)?.toString()?.let(::leadingIndentColumns) ?: 0
+    return stripIndentColumnsPerLine(raw, fenceIndent)
 }
 
-private fun codeBlockText(content: String, node: ASTNode): String {
+internal fun codeBlockText(content: String, node: ASTNode): String {
     if (node.children.isEmpty()) return ""
-    val start = node.children.first().startOffset.coerceIn(0, content.length)
-    val end = node.children.last().endOffset.coerceIn(start, content.length)
-    return content.substring(start, end).replaceIndent()
+    val builder = StringBuilder()
+    for (child in node.children) {
+        when (child.type) {
+            MarkdownTokenTypes.CODE_LINE -> builder.append(child.getTextInNode(content))
+            MarkdownTokenTypes.EOL -> builder.append('\n')
+            MarkdownTokenTypes.BLOCK_QUOTE,
+            MarkdownTokenTypes.WHITE_SPACE,
+            -> Unit
+            else -> if (child.children.isEmpty()) builder.append(child.getTextInNode(content))
+        }
+    }
+    return stripIndentColumnsPerLine(builder.toString().removeOneTrailingLineBreak(), 4)
 }
 
-@Composable
-private fun PreviewCustomComponent(type: IElementType, model: MarkdownComponentModel) {
-    val content = model.content
-    val node = model.node
+private fun String.removeOneTrailingLineBreak(): String = when {
+    endsWith("\r\n") -> dropLast(2)
+    endsWith('\n') || endsWith('\r') -> dropLast(1)
+    else -> this
+}
+
+private fun leadingIndentColumns(line: String): Int {
+    var columns = 0
+    for (ch in line) {
+        when (ch) {
+            ' ' -> columns++
+            '\t' -> columns = ((columns / 4) + 1) * 4
+            else -> return columns
+        }
+    }
+    return columns
+}
+
+private fun stripIndentColumnsPerLine(text: String, maxColumns: Int): String {
+    if (maxColumns <= 0 || text.isEmpty()) return text
+    return text.split('\n').joinToString("\n") { line -> stripIndentColumns(line, maxColumns) }
+}
+
+private fun stripIndentColumns(line: String, maxColumns: Int): String {
+    if (maxColumns <= 0 || line.isEmpty()) return line
+    var columns = 0
+    var index = 0
+    while (index < line.length && columns < maxColumns) {
+        when (line[index]) {
+            ' ' -> {
+                columns++
+                index++
+            }
+            '\t' -> {
+                val tabWidth = 4 - (columns % 4)
+                val remaining = maxColumns - columns
+                if (tabWidth <= remaining) {
+                    columns += tabWidth
+                    index++
+                } else {
+                    return " ".repeat(tabWidth - remaining) + line.substring(index + 1)
+                }
+            }
+            else -> break
+        }
+    }
+    return line.substring(index)
+}
+
+internal fun previewCustomRawText(content: String, type: IElementType, node: ASTNode): String? {
     val start = node.startOffset.coerceIn(0, content.length)
     val end = node.endOffset.coerceIn(start, content.length)
-    when (previewCustomDisposition(type, node)) {
-        PreviewCustomDisposition.Suppress -> return
+    return when (previewCustomDisposition(type, node)) {
         PreviewCustomDisposition.LiteralSource,
         PreviewCustomDisposition.RawLeaf,
         -> {
             val raw = content.substring(start, end)
             val rendered = if (type == MarkdownElementTypes.HTML_BLOCK) raw.trim() else raw
-            if (rendered.isNotEmpty()) {
-                Text(
-                    text = rendered,
-                    style = model.typography.paragraph,
-                    color = KntTheme.colors.textSecondary,
-                )
-            }
+            rendered.ifEmpty { null }
+        }
+        PreviewCustomDisposition.Suppress,
+        PreviewCustomDisposition.Recurse,
+        -> null
+    }
+}
+
+internal fun previewCustomRecursionChildren(type: IElementType, node: ASTNode): List<ASTNode> =
+    if (previewCustomDisposition(type, node) == PreviewCustomDisposition.Recurse) node.children else emptyList()
+
+@Composable
+private fun PreviewCustomComponent(type: IElementType, model: MarkdownComponentModel) {
+    val content = model.content
+    val node = model.node
+    when (previewCustomDisposition(type, node)) {
+        PreviewCustomDisposition.Suppress -> return
+        PreviewCustomDisposition.LiteralSource,
+        PreviewCustomDisposition.RawLeaf,
+        -> {
+            val rendered = previewCustomRawText(content, type, node) ?: return
+            Text(
+                text = rendered,
+                style = model.typography.paragraph,
+                color = KntTheme.colors.textSecondary,
+            )
         }
         PreviewCustomDisposition.Recurse -> {
             val components = LocalMarkdownComponents.current
-            node.children.forEach { child ->
+            previewCustomRecursionChildren(type, node).forEach { child ->
                 MarkdownElement(
                     node = child,
                     components = components,
