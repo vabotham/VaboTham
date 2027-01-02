@@ -31,3 +31,8 @@ placeholder copyright line) because many published POMs/jars do not ship a per-a
 copyright notice. The in-app license list supplies attribution for every component
 (display name, Maven coordinates, version, and project URL from its POM) and displays
 the full canonical license text alongside it.
+
+Fork/upstream attribution that is only documented in an upstream README (not in its POM)
+is recorded explicitly in `NOTICE`; currently this covers `multiplatform-markdown-renderer`
+(Mike Penz, Apache-2.0) and its MIT-licensed `MarkdownComposer` portions (Erik Hellman,
+`tools/licenses/mit.txt`).

@@ -6,7 +6,7 @@
 | Reference Docs | • [FEATURE.md](FEATURE.md) (features, UX & design tokens)<br>• [ARCH.md](ARCH.md) (architecture, schema, API & limits)<br>• [DEV.md](DEV.md) (engineering rules & gates) |
 | Skills | • Repo skills: [`.agents/skills/`](../.agents/skills/)<br>• Canonical agent instructions: root [`AGENTS.md`](../AGENTS.md) (no tool-specific bridge files) |
 | Status | • Shipped contracts maintained in `FEATURE.md`, `ARCH.md`, and `DEV.md` |
-| Last updated | `2027-01-01` |
+| Last updated | `2027-01-02` |
 
 ## 1. Document Section Map (Read Specific Sections Only)
 
@@ -20,7 +20,7 @@
 
 | Path | Allowed | Forbidden |
 | --- | --- | --- |
-| `core/` | • KMP domain/contracts, `kotlinx.serialization` DTOs, validation rules<br>• UUIDv7, UTC time, LexoRank, Markdown parser, error envelopes, SSE/Focus/telemetry DTOs<br>• Common tests | • Server/UI-only dependencies<br>• Platform I/O in `commonMain` |
+| `core/` | • KMP domain/contracts, `kotlinx.serialization` DTOs, validation rules<br>• UUIDv7, UTC time, LexoRank, Markdown editing helpers/validation, error envelopes, SSE/Focus/telemetry DTOs<br>• Common tests | • Server/UI-only dependencies<br>• Platform I/O in `commonMain` |
 | `server/` | • Ktor JVM backend, Clerk RS256 JWKS auth, edge limits/CORS, REST + SSE<br>• Forward Flyway Postgres 18 migrations (`V1__`..`V<N>__`; baseline V5)<br>• Structured redacted logs, metrics (`METRICS_TOKEN`), parity integration tests | • Client UI dependencies<br>• Unauthenticated data routes (except `/health`)<br>• Secrets or raw SQL/stack leakage |
 | `shared/` + `app/` | • Shared Compose UI/client code + Windows/Linux Desktop, Android, `wasmJs` entry points<br>• Platform integrations (Clerk, keyring, notifications, Focus timer, links)<br>• Per-user offline cache, diagnostics ring buffer, local rolling logs | • Server Postgres credentials<br>• Duplicate API contracts outside `core/`<br>• iOS/macOS targets |
 | `server/.env` | • Gitignored local server secrets (`DATABASE_URL`, Clerk issuer/JWKS) | • Committing secrets or copying into `.llm/` / skills |

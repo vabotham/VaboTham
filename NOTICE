@@ -32,3 +32,12 @@ Third-Party Font and Data Notices
 - Complete dependency license metadata for client distributions is generated via
   `./gradlew generateOssLicenses` and viewable inside the app under
   **Settings -> About -> Open-source licenses**.
+
+Third-Party Markdown Renderer Notices
+-------------------------------------
+
+- Markdown preview uses `multiplatform-markdown-renderer` (`com.mikepenz`),
+  copyright Mike Penz (2023, 2026), licensed under the Apache License, Version 2.0
+  (`tools/licenses/apache-2.0.txt`).
+- Portions of that renderer derive from `MarkdownComposer`, copyright Erik Hellman
+  (2020), licensed under the MIT License (`tools/licenses/mit.txt`).

@@ -77,6 +77,9 @@
     <string name="lane_readonly_banner">当前离线。重新连接前仅可查看。</string>
     <string name="language_title">语言</string>
     <string name="markdown_code_placeholder">代码</string>
+    <string name="markdown_code_block_label">代码块</string>
+    <string name="markdown_copy_code_label">复制代码</string>
+    <string name="markdown_alert_label">提醒</string>
     <string name="markdown_heading_short">标题 %1$d</string>
     <string name="markdown_link_placeholder">链接文字</string>
     <string name="markdown_resize_hint">拖动可调整描述框大小；双击可恢复默认。</string>

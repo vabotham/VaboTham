@@ -61,10 +61,10 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Install Android platform 37.1
+      - name: Install Android platform 37.2
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" > /dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -133,7 +133,7 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Install Android platform 37.1
+      - name: Install Android platform 37.2
         shell: pwsh
         run: |
           $sdk = Join-Path $env:ANDROID_HOME "cmdline-tools\latest\bin\sdkmanager.bat"
@@ -144,7 +144,7 @@ jobs:
           $yesFile = Join-Path $env:RUNNER_TEMP "android-sdk-yes.txt"
           Set-Content -Path $yesFile -Value ((1..100 | ForEach-Object { "y" }) -join "`r`n") -Encoding Ascii
           cmd /c "`"$sdk`" --licenses < `"$yesFile`"" | Out-Null
-          cmd /c "`"$sdk`" `"platforms;android-37.1`""
+          cmd /c "`"$sdk`" `"platforms;android-37.2`""
           if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
           }
@@ -337,10 +337,10 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Install Android platform 37.1
+      - name: Install Android platform 37.2
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" > /dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -400,10 +400,10 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Install Android platform 37.1
+      - name: Install Android platform 37.2
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" > /dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6

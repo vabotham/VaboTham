@@ -87,5 +87,32 @@ class OssLicensesTest {
         assertEquals("5.19.1", jnaPlatform.version)
         assertTrue(jna.desktopOnly)
         assertTrue(jnaPlatform.desktopOnly)
+
+        val rendererM3 = requireNotNull(component("com.mikepenz:multiplatform-markdown-renderer-m3"))
+        val rendererM3Jvm = requireNotNull(component("com.mikepenz:multiplatform-markdown-renderer-m3-jvm"))
+        val rendererM3Android = requireNotNull(component("com.mikepenz:multiplatform-markdown-renderer-m3-android"))
+        val rendererCore = requireNotNull(component("com.mikepenz:multiplatform-markdown-renderer"))
+        val jetbrainsMarkdown = requireNotNull(component("org.jetbrains:markdown"))
+        val immutableCollections = requireNotNull(component("org.jetbrains.kotlinx:kotlinx-collections-immutable"))
+        listOf(
+            rendererM3,
+            rendererM3Jvm,
+            rendererM3Android,
+            rendererCore,
+            jetbrainsMarkdown,
+            immutableCollections,
+        ).forEach { component ->
+            assertEquals(listOf("apache-2.0"), component.licenseIds, component.artifact)
+            assertTrue(!component.projectUrl.isNullOrBlank(), component.artifact)
+        }
+        assertEquals("0.47.0", rendererM3.version)
+        assertEquals("0.47.0", rendererM3Jvm.version)
+        assertEquals("0.47.0", rendererM3Android.version)
+        assertEquals("0.47.0", rendererCore.version)
+        assertEquals("0.7.18", jetbrainsMarkdown.version)
+        assertEquals("0.5.2", immutableCollections.version)
+        assertTrue(rendererM3Jvm.desktopOnly && !rendererM3Jvm.androidOnly)
+        assertTrue(rendererM3Android.androidOnly && !rendererM3Android.desktopOnly)
+        assertTrue(!jetbrainsMarkdown.desktopOnly && !jetbrainsMarkdown.androidOnly)
     }
 }

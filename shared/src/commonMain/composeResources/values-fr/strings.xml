@@ -77,6 +77,9 @@
     <string name="lane_readonly_banner">Hors ligne. Lecture seule jusqu’à votre reconnexion.</string>
     <string name="language_title">Langue</string>
     <string name="markdown_code_placeholder">code</string>
+    <string name="markdown_code_block_label">Bloc de code</string>
+    <string name="markdown_copy_code_label">Copier le code</string>
+    <string name="markdown_alert_label">Alerte</string>
     <string name="markdown_heading_short">H%1$d</string>
     <string name="markdown_link_placeholder">texte du lien</string>
     <string name="markdown_resize_hint">Redimensionner la zone de description. Faites glisser pour redimensionner ; double-touchez pour réinitialiser.</string>

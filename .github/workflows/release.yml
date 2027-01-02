@@ -59,10 +59,10 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Install Android platform 37.1
+      - name: Install Android platform 37.2
         run: |
           { yes || true; } | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          { yes || true; } | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" > /dev/null
+          { yes || true; } | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -132,10 +132,10 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Install Android platform 37.1
+      - name: Install Android platform 37.2
         run: |
           { yes || true; } | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          { yes || true; } | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" > /dev/null
+          { yes || true; } | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6

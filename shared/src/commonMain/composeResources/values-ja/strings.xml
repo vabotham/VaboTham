@@ -77,6 +77,9 @@
     <string name="lane_readonly_banner">オフラインです。再接続するまで閲覧のみ可能です。</string>
     <string name="language_title">言語</string>
     <string name="markdown_code_placeholder">コード</string>
+    <string name="markdown_code_block_label">コードブロック</string>
+    <string name="markdown_copy_code_label">コードをコピー</string>
+    <string name="markdown_alert_label">アラート</string>
     <string name="markdown_heading_short">H%1$d</string>
     <string name="markdown_link_placeholder">リンクテキスト</string>
     <string name="markdown_resize_hint">説明欄のサイズを変更します。ドラッグでサイズ変更、ダブルタップでリセットします。</string>
