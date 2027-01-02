@@ -14,6 +14,7 @@ import com.vabotham.server.events.EventPublisher
 import com.vabotham.server.events.InvalidationEvent
 import com.vabotham.server.http.ApiException
 import com.vabotham.server.http.JSON_CONTENT_TYPE
+import com.vabotham.server.service.ServiceResponse
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -40,6 +41,11 @@ fun cardCols(alias: String): String =
         utc("$alias.due_at", "due_at") + ", $alias.is_archived, COALESCE($alias.is_template, FALSE) AS is_template, " +
         utc("$alias.created_at", "created_at") + ", " + utc("$alias.updated_at", "updated_at") + ", " +
         utc("$alias.deleted_at", "deleted_at")
+
+fun cardSummaryCols(alias: String): String =
+    "$alias.id::text AS id, $alias.board_id::text AS board_id, $alias.lane_id::text AS lane_id, $alias.title, " +
+        utc("$alias.due_at", "due_at") + ", $alias.is_archived, COALESCE($alias.is_template, FALSE) AS is_template, " +
+        utc("$alias.updated_at", "updated_at") + ", (COALESCE($alias.description_md, '') <> '') AS has_description"
 
 val BOARD_COLS: String =
     "id::text AS id, user_id, name, COALESCE(description, '') AS description, template, theme_accent, " +
@@ -146,6 +152,10 @@ fun pageResponse(items: List<JsonObject>, nextCursor: String?, hasMore: Boolean)
 
 suspend fun ApplicationCall.respondJson(body: JsonElement, status: HttpStatusCode = HttpStatusCode.OK) {
     respondText(body.toString(), JSON_CONTENT_TYPE, status)
+}
+
+suspend fun ApplicationCall.respondService(response: ServiceResponse) {
+    respondJson(response.body, if (response.created) HttpStatusCode.Created else HttpStatusCode.OK)
 }
 
 suspend fun ApplicationCall.respondNoContent() {
@@ -313,8 +323,7 @@ fun validUuid(value: String?): Boolean = value != null && UuidV7.isValid(value)
 
 fun parseTemplate(template: String?): BoardTemplate = BoardTemplate.fromDbStr(template)
 
-fun clampLimit(call: ApplicationCall): Long {
-    val raw = call.request.queryParameters["limit"]
+fun clampLimit(raw: String?): Long {
     if (raw.isNullOrEmpty()) return 50L
     // Leading numeric prefix parsing with fallback to 50 on no digits/overflow.
     val match = Regex("^[+-]?\\d+").find(raw.trimStart()) ?: return 50L
@@ -350,7 +359,10 @@ fun JsonObject.intField(field: String): Int? {
     return element.content.toLongOrNull()?.takeIf { it in Int.MIN_VALUE..Int.MAX_VALUE }?.toInt()
 }
 
-fun resolveCreateId(call: ApplicationCall, body: JsonObject?): String {
+fun resolveCreateId(call: ApplicationCall, body: JsonObject?): String =
+    resolveCreateId(body, call.request.headers["Idempotency-Key"])
+
+fun resolveCreateId(body: JsonObject?, idempotencyKey: String?): String {
     val idElement = body?.get("id")
     val raw: String
     if (idElement != null && idElement !is JsonNull) {
@@ -360,7 +372,7 @@ fun resolveCreateId(call: ApplicationCall, body: JsonObject?): String {
         raw = idElement.content
         if (raw.isEmpty()) throw ApiException.badRequest("invalid client id or Idempotency-Key")
     } else {
-        raw = call.request.headers["Idempotency-Key"].orEmpty()
+        raw = idempotencyKey.orEmpty()
     }
     if (raw.isEmpty()) return UuidV7.generate()
     if (!UuidV7.isValid(raw)) throw ApiException.badRequest("invalid client id or Idempotency-Key")

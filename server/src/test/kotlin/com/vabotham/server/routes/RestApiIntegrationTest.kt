@@ -19,7 +19,10 @@ import com.vabotham.server.db.Database
 import com.vabotham.server.db.Migrations
 import com.vabotham.server.events.EventPublisher
 import com.vabotham.server.events.InvalidationEvent
+import com.vabotham.server.http.ApiException
 import com.vabotham.server.module
+import com.vabotham.server.service.CardService
+import com.vabotham.server.service.BoardService
 import com.zaxxer.hikari.HikariDataSource
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
@@ -70,6 +73,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -5600,6 +5604,292 @@ class RestApiIntegrationTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test
+    fun readSnapshotUsesRepeatableReadAcrossMultipleReads() {
+        val user = uniqueUser("read_snapshot")
+        val tok = token(user)
+        withApp {
+            val boardId = createBoard(
+                client,
+                tok,
+                jsonBody("name" to "Before", "template" to "blank"),
+            ).obj.obj("board").str("id")
+            val db = Db(dataSource)
+            val observed = db.readSnapshot { conn ->
+                val before = conn.query(
+                    "SELECT name FROM boards WHERE id = \$1::uuid AND user_id = \$2",
+                    boardId,
+                    user,
+                ).first().str("name")
+                dataSource.connection.use { other ->
+                    other.execute(
+                        "UPDATE boards SET name = \$1, updated_at = \$2::timestamptz " +
+                            "WHERE id = \$3::uuid AND user_id = \$4",
+                        "After",
+                        UtcTime.nowUtcIso(),
+                        boardId,
+                        user,
+                    )
+                }
+                val after = conn.query(
+                    "SELECT name FROM boards WHERE id = \$1::uuid AND user_id = \$2",
+                    boardId,
+                    user,
+                ).first().str("name")
+                before to after
+            }
+            assertEquals("Before" to "Before", observed)
+        }
+    }
+
+    @Test
+    fun extractedServicesExposeCompactSearchAndTemplateQueries() {
+        val user = uniqueUser("service_query")
+        val tok = token(user)
+        val otherUser = uniqueUser("service_query_other")
+        val otherTok = token(otherUser)
+        withApp {
+            val created = createBoard(client, tok, jsonBody("name" to "Query Board", "template" to "blank"))
+            val boardId = created.obj.obj("board").str("id")
+            val longDescription = "d".repeat(200)
+            assertEquals(
+                HttpStatusCode.OK,
+                client.req(
+                    HttpMethod.Patch, "/boards/$boardId", tok,
+                    jsonBody("description" to longDescription),
+                ).status,
+            )
+            val laneId = client.req(
+                HttpMethod.Post, "/boards/$boardId/lanes", tok, jsonBody("name" to "Query Lane"),
+            ).obj.str("id")
+            val tagId = client.req(
+                HttpMethod.Post, "/boards/$boardId/tags", tok,
+                jsonBody("name" to "Query Tag", "color" to "#123456"),
+            ).obj.str("id")
+            val alphaId = client.req(
+                HttpMethod.Post, "/lanes/$laneId/cards", tok, jsonBody("title" to "Alpha card"),
+            ).obj.obj("card").str("id")
+            val betaId = client.req(
+                HttpMethod.Post, "/lanes/$laneId/cards", tok, jsonBody("title" to "Beta card"),
+            ).obj.obj("card").str("id")
+            assertEquals(
+                HttpStatusCode.Created,
+                client.req(
+                    HttpMethod.Post, "/cards/$alphaId/checklists", tok,
+                    jsonBody("text" to "Step one"),
+                ).status,
+            )
+            assertEquals(
+                HttpStatusCode.OK,
+                client.req(
+                    HttpMethod.Patch, "/cards/$alphaId", tok,
+                    jsonBody(
+                        "description_md" to "Searchable details",
+                        "tag_ids" to JsonArray(listOf(JsonPrimitive(tagId))),
+                    ),
+                ).status,
+            )
+
+            val otherBoardId = createBoard(
+                client, otherTok, jsonBody("name" to "Other Board", "template" to "blank"),
+            ).obj.obj("board").str("id")
+            val otherLaneId = client.req(
+                HttpMethod.Post, "/boards/$otherBoardId/lanes", otherTok, jsonBody("name" to "Other Lane"),
+            ).obj.str("id")
+            assertEquals(
+                HttpStatusCode.Created,
+                client.req(
+                    HttpMethod.Post, "/lanes/$otherLaneId/cards", otherTok,
+                    jsonBody("title" to "Other secret card"),
+                ).status,
+            )
+
+            val db = Db(dataSource)
+            val boardService = BoardService(db, RecordingEvents())
+            val cardService = CardService(db, RecordingEvents())
+
+            val summaries = boardService.listBoardsSummary(user, "10", null)
+            assertEquals(1, summaries.arr("items").size)
+            val summary = summaries.arr("items")[0].jsonObject
+            assertEquals(boardId, summary.str("id"))
+            assertEquals(1, summary.int("lane_count"))
+            assertEquals(2, summary.int("active_card_count"))
+            assertEquals(longDescription.take(160), summary.str("description_preview"))
+
+            val compact = boardService.getBoardCompact(user, boardId)
+            assertEquals(longDescription, compact.obj("board").str("description"))
+            val compactCards = compact.arr("cards").map { it.jsonObject }
+            assertEquals(2, compactCards.size)
+            val compactAlpha = compactCards.first { it.str("id") == alphaId }
+            assertFalse(compactAlpha.containsKey("description_md"))
+            assertTrue(compactAlpha.bool("has_description"))
+            assertEquals(0, compactAlpha.int("checklist_done"))
+            assertEquals(1, compactAlpha.int("checklist_total"))
+            assertEquals(listOf(tagId), compactAlpha.arr("tag_ids").map { it.jsonPrimitive.content })
+            assertEquals(
+                HttpStatusCode.NotFound,
+                assertFailsWith<ApiException> {
+                    boardService.getBoardCompact(user, otherBoardId)
+                }.status,
+            )
+
+            val querySearch = cardService.searchCards(user, query = "Searchable", boardId = boardId, limitRaw = "10")
+            assertEquals(1, querySearch.arr("items").size)
+            assertEquals(alphaId, querySearch.arr("items")[0].jsonObject.str("id"))
+            assertEquals(0, cardService.searchCards(user, query = "%", boardId = boardId, limitRaw = "10").arr("items").size)
+            assertEquals(0, cardService.searchCards(user, query = "_", boardId = boardId, limitRaw = "10").arr("items").size)
+            assertEquals(
+                HttpStatusCode.BadRequest,
+                assertFailsWith<ApiException> {
+                    cardService.searchCards(user, boardId = "not-a-uuid")
+                }.status,
+            )
+            assertEquals(
+                HttpStatusCode.BadRequest,
+                assertFailsWith<ApiException> {
+                    cardService.searchCards(user, laneId = "not-a-uuid")
+                }.status,
+            )
+            assertEquals(
+                HttpStatusCode.BadRequest,
+                assertFailsWith<ApiException> {
+                    cardService.searchCards(user, tagId = "not-a-uuid")
+                }.status,
+            )
+            assertEquals(
+                HttpStatusCode.BadRequest,
+                assertFailsWith<ApiException> {
+                    cardService.searchCards(user, cursor = "not-a-uuid")
+                }.status,
+            )
+            val laneSearch = cardService.searchCards(user, laneId = laneId, limitRaw = "10")
+            assertEquals(2, laneSearch.arr("items").size)
+            val tagSearch = cardService.searchCards(user, tagId = tagId, limitRaw = "10")
+            assertEquals(1, tagSearch.arr("items").size)
+            assertEquals(alphaId, tagSearch.arr("items")[0].jsonObject.str("id"))
+            assertEquals(0, cardService.searchCards(user, query = "Other", limitRaw = "10").arr("items").size)
+            assertEquals(
+                0,
+                cardService.searchCards(otherUser, boardId = boardId, limitRaw = "10").arr("items").size,
+            )
+
+            val page1 = cardService.searchCards(user, boardId = boardId, limitRaw = "1")
+            assertEquals(1, page1.arr("items").size)
+            assertTrue(page1.bool("has_more"))
+            val cursor = page1["next_cursor"]!!.jsonPrimitive.content
+            val page2 = cardService.searchCards(user, boardId = boardId, limitRaw = "1", cursor = cursor)
+            assertEquals(1, page2.arr("items").size)
+            assertFalse(page2.bool("has_more"))
+
+            assertEquals(
+                HttpStatusCode.OK,
+                client.req(HttpMethod.Patch, "/cards/$betaId", tok, jsonBody("is_archived" to true)).status,
+            )
+            assertEquals(
+                1,
+                cardService.searchCards(user, boardId = boardId, limitRaw = "10").arr("items").size,
+            )
+            assertEquals(
+                2,
+                cardService.searchCards(
+                    user,
+                    boardId = boardId,
+                    includeArchived = true,
+                    limitRaw = "10",
+                ).arr("items").size,
+            )
+
+            val templateId = client.req(
+                HttpMethod.Post, "/lanes/$laneId/cards", tok, jsonBody("title" to "Template card"),
+            ).obj.obj("card").str("id")
+            val secondTemplateId = client.req(
+                HttpMethod.Post, "/lanes/$laneId/cards", tok, jsonBody("title" to "Second template"),
+            ).obj.obj("card").str("id")
+            for (id in listOf(templateId, secondTemplateId)) {
+                assertEquals(
+                    HttpStatusCode.OK,
+                    client.req(HttpMethod.Patch, "/cards/$id", tok, jsonBody("is_template" to true)).status,
+                )
+            }
+            val templatesPage1 = cardService.listTemplates(user, boardId = boardId, limitRaw = "1")
+            assertEquals(1, templatesPage1.arr("items").size)
+            assertTrue(templatesPage1.bool("has_more"))
+            val templateCursor = templatesPage1["next_cursor"]!!.jsonPrimitive.content
+            val templatesPage2 = cardService.listTemplates(
+                user,
+                boardId = boardId,
+                limitRaw = "1",
+                cursor = templateCursor,
+            )
+            assertEquals(1, templatesPage2.arr("items").size)
+            assertFalse(templatesPage2.bool("has_more"))
+            val templateIds = listOf(
+                templatesPage1.arr("items")[0].jsonObject.str("id"),
+                templatesPage2.arr("items")[0].jsonObject.str("id"),
+            )
+            assertEquals(setOf(templateId, secondTemplateId), templateIds.toSet())
+            assertEquals(0, cardService.listTemplates(otherUser, boardId = boardId, limitRaw = "10").arr("items").size)
+            assertFalse(
+                cardService.searchCards(user, boardId = boardId, limitRaw = "10")
+                    .arr("items")
+                    .any { it.jsonObject.str("id") in templateIds },
+            )
+            assertEquals(
+                HttpStatusCode.BadRequest,
+                assertFailsWith<ApiException> {
+                    cardService.listTemplates(user, boardId = "not-a-uuid")
+                }.status,
+            )
+            assertEquals(
+                HttpStatusCode.BadRequest,
+                assertFailsWith<ApiException> {
+                    cardService.listTemplates(user, cursor = "not-a-uuid")
+                }.status,
+            )
+
+            val secondBoardId = createBoard(
+                client, tok, jsonBody("name" to "Second Query Board", "template" to "blank"),
+            ).obj.obj("board").str("id")
+            val secondBoardLaneId = client.req(
+                HttpMethod.Post, "/boards/$secondBoardId/lanes", tok, jsonBody("name" to "Second Lane"),
+            ).obj.str("id")
+            val crossBoardTemplateId = client.req(
+                HttpMethod.Post, "/lanes/$secondBoardLaneId/cards", tok,
+                jsonBody("title" to "Cross-board template"),
+            ).obj.obj("card").str("id")
+            assertEquals(
+                HttpStatusCode.OK,
+                client.req(
+                    HttpMethod.Patch, "/cards/$crossBoardTemplateId", tok,
+                    jsonBody("is_template" to true),
+                ).status,
+            )
+            val allTemplates = cardService.listTemplates(user, limitRaw = "10")
+            assertEquals(3, allTemplates.arr("items").size)
+            assertTrue(allTemplates.arr("items").any { it.jsonObject.str("id") == crossBoardTemplateId })
+            assertEquals(0, cardService.listTemplates(otherUser, limitRaw = "10").arr("items").size)
+
+            val summariesPage1 = boardService.listBoardsSummary(user, "1", null)
+            assertEquals(1, summariesPage1.arr("items").size)
+            assertTrue(summariesPage1.bool("has_more"))
+            val summaryCursor = summariesPage1["next_cursor"]!!.jsonPrimitive.content
+            val summariesPage2 = boardService.listBoardsSummary(user, "1", summaryCursor)
+            assertEquals(1, summariesPage2.arr("items").size)
+            assertFalse(summariesPage2.bool("has_more"))
+            val summaryPageIds = listOf(
+                summariesPage1.arr("items")[0].jsonObject.str("id"),
+                summariesPage2.arr("items")[0].jsonObject.str("id"),
+            )
+            assertEquals(setOf(boardId, secondBoardId), summaryPageIds.toSet())
+            assertEquals(
+                HttpStatusCode.BadRequest,
+                assertFailsWith<ApiException> {
+                    boardService.listBoardsSummary(user, "10", "not-a-uuid")
+                }.status,
+            )
         }
     }
 

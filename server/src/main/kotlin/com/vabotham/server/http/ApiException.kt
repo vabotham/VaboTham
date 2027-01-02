@@ -14,7 +14,8 @@ class ApiException(
         fun validation(message: String) = ApiException(HttpStatusCode.BadRequest, "validation_error", message)
         fun invalidTimestamp(message: String) = ApiException(HttpStatusCode.BadRequest, "invalid_timestamp", message)
         fun invalidRankOrder(message: String) = ApiException(HttpStatusCode.BadRequest, "invalid_rank_order", message)
-        fun notFound() = ApiException(HttpStatusCode.NotFound, "not_found", "resource not found")
+        fun notFound(message: String = "resource not found") =
+            ApiException(HttpStatusCode.NotFound, "not_found", message)
         fun conflict(message: String) = ApiException(HttpStatusCode.Conflict, "conflict", message)
         fun quotaExceeded(message: String) = ApiException(HttpStatusCode.Conflict, "quota_exceeded", message)
         fun payloadTooLarge(message: String) =

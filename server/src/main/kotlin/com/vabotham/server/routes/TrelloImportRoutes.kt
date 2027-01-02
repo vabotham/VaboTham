@@ -11,6 +11,7 @@ import com.vabotham.server.auth.userId
 import com.vabotham.server.events.EventPublisher
 import com.vabotham.server.http.ApiException
 import com.vabotham.server.http.receiveJsonObject
+import com.vabotham.server.service.loadBoardDetailPayload
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
 import io.ktor.server.routing.Route

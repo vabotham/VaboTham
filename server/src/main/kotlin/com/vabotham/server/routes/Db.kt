@@ -51,6 +51,33 @@ class Db(private val dataSource: DataSource) {
         }
     }
 
+    /** Multi-query read with a consistent repeatable-read snapshot. */
+    suspend fun <T> readSnapshot(block: (Connection) -> T): T = withContext(Dispatchers.IO) {
+        dataSource.connection.use { conn ->
+            val previousAutoCommit = conn.autoCommit
+            conn.autoCommit = false
+            try {
+                conn.createStatement().use { statement ->
+                    statement.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+                }
+                val result = block(conn)
+                conn.rollback()
+                result
+            } catch (e: Throwable) {
+                try {
+                    conn.rollback()
+                } catch (_: Throwable) {
+                }
+                if (e is SQLException) throw mapSqlException(e) else throw e
+            } finally {
+                try {
+                    conn.autoCommit = previousAutoCommit
+                } catch (_: Throwable) {
+                }
+            }
+        }
+    }
+
     /** Transaction for user data writes: serializes with account deletion and rejects deleted accounts. */
     suspend fun <T> txForUser(userId: String, block: (Connection) -> T): T = tx { conn ->
         conn.lockActiveAccountLifecycle(userId)
