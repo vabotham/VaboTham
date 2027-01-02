@@ -8,7 +8,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for reporting an issue! Please check existing [issues](https://github.com/vabotham/VaboTham/issues) and [Discussions Q&A](https://github.com/vabotham/VaboTham/discussions/categories/q-a) first.
+        Thanks for reporting a bug! Please search existing [issues](https://github.com/vabotham/VaboTham/issues) and [Discussions Q&A](https://github.com/vabotham/VaboTham/discussions/categories/q-a) first.
         **Never report security vulnerabilities in a public issue** — use [Private Vulnerability Reporting](https://github.com/vabotham/VaboTham/security/advisories/new) instead.
 
   - type: dropdown
@@ -22,17 +22,6 @@ body:
         - Not sure
     validations:
       required: true
-
-  - type: checkboxes
-    id: platforms
-    attributes:
-      label: Affected platforms
-      options:
-        - label: Web App (vabotham.com/app/)
-        - label: Android
-        - label: Windows Desktop
-        - label: Linux Desktop
-        - label: Server (self-hosted)
 
   - type: textarea
     id: what_happened
@@ -82,11 +71,3 @@ body:
     attributes:
       label: Optional logs or screenshots
       description: Paste scrubbed app/server logs or attach screenshots. **Warning:** remove any passwords, tokens, API keys, `.env` files, email addresses, or private task content before posting.
-
-  - type: checkboxes
-    id: confirm
-    attributes:
-      label: Checklist
-      options:
-        - label: I searched existing issues and Discussions to make sure this is not a duplicate.
-          required: true
