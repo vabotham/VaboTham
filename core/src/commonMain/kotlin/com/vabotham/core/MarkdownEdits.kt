@@ -40,7 +40,6 @@ object MarkdownEdits {
     private val NUMBERED_RE = Regex("^\\d+\\.\\s+")
     private val QUOTE_PREFIX_RE = Regex("^>\\s?")
     private val INLINE_HEADING_RE = Regex("^(#{1,3})\\s+")
-    private val SCHEME_PREFIX_RE = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
     private val EXPLICIT_HTTP_RE = Regex("^(https?)://", RegexOption.IGNORE_CASE)
     private val UNORDERED_LIST_PREFIX_RE = Regex("^([-*+])[ \\t]+")
     private val ORDERED_LIST_PREFIX_RE = Regex("^([0-9]+)\\.[ \\t]+")
@@ -81,16 +80,22 @@ object MarkdownEdits {
         val inline: ScannedInlineLink? = null,
     )
 
-    /** CommonMark-style reference label normalization used by both preview and editor guards. */
+    /** CommonMark-style reference label content normalization used by both preview and editor guards. */
     fun normalizeReferenceLabel(label: String): String {
-        val trimmed = label.trim().let {
-            if (it.length >= 2 && it.startsWith("[") && it.endsWith("]")) {
-                it.substring(1, it.length - 1)
-            } else {
-                it
+        val unescaped = buildString {
+            var i = 0
+            while (i < label.length) {
+                val ch = label[i]
+                if (ch == '\\' && i + 1 < label.length) {
+                    append(label[i + 1])
+                    i += 2
+                } else {
+                    append(ch)
+                    i++
+                }
             }
         }
-        return trimmed.trim().replace(Regex("\\s+"), " ").lowercase()
+        return unescaped.trim().replace(Regex("\\s+"), " ").lowercase()
     }
 
     /**
@@ -108,11 +113,6 @@ object MarkdownEdits {
             return if (validateAuthorityAndRest(authorityAndPath)) trimmed else null
         }
 
-        val schemeLike = SCHEME_PREFIX_RE.containsMatchIn(trimmed)
-        if (schemeLike) {
-            val schemeless = parseSchemelessHostAndRest(trimmed) ?: return null
-            return "https://$schemeless"
-        }
         val schemeless = parseSchemelessHostAndRest(trimmed) ?: return null
         return "https://$schemeless"
     }
@@ -177,7 +177,7 @@ object MarkdownEdits {
                 return false
             }
             val inner = host.substring(1, host.length - 1)
-            if (inner.isEmpty() || inner.any { !it.isHexDigitOrColonOrDot() } || !inner.contains(':')) return false
+            if (!isValidIpv6(inner)) return false
         } else {
             if (authority.count { it == ':' } > 1) return false
             val colon = authority.indexOf(':')
@@ -199,8 +199,47 @@ object MarkdownEdits {
         return true
     }
 
-    private fun Char.isHexDigitOrColonOrDot(): Boolean =
-        this == ':' || this == '.' || this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
+    private fun isValidIpv6(inner: String): Boolean {
+        if (inner.isEmpty() || inner.contains('%')) return false
+        val compressionParts = inner.split("::")
+        if (compressionParts.size > 2) return false
+        val hasCompression = compressionParts.size == 2
+        val leftParts = if (hasCompression) compressionParts[0] else inner
+        val rightParts = if (hasCompression) compressionParts[1] else ""
+
+        fun parseGroups(part: String, allowIpv4AtEnd: Boolean): Int? {
+            if (part.isEmpty()) return 0
+            val groups = part.split(':')
+            var count = 0
+            groups.forEachIndexed { index, group ->
+                if (group.isEmpty()) return null
+                if (allowIpv4AtEnd && index == groups.lastIndex && group.contains('.')) {
+                    val octets = group.split('.')
+                    if (octets.size != 4) return null
+                    for (octet in octets) {
+                        if (octet.isEmpty() || octet.length > 3 || octet.any { !it.isDigit() }) return null
+                        val value = octet.toIntOrNull() ?: return null
+                        if (value !in 0..255) return null
+                    }
+                    count += 2
+                    return@forEachIndexed
+                }
+                if (group.length !in 1..4 || group.any { it !in '0'..'9' && it !in 'a'..'f' && it !in 'A'..'F' }) {
+                    return null
+                }
+                count++
+            }
+            return count
+        }
+
+        if (!hasCompression) {
+            val leftGroups = parseGroups(leftParts, allowIpv4AtEnd = true) ?: return false
+            return leftGroups == 8
+        }
+        val leftGroups = parseGroups(leftParts, allowIpv4AtEnd = false) ?: return false
+        val rightGroups = parseGroups(rightParts, allowIpv4AtEnd = true) ?: return false
+        return leftGroups + rightGroups < 8
+    }
 
     private fun isValidHostname(host: String): Boolean {
         if (host.isEmpty() || host.length > 253 || host.startsWith('.') || host.endsWith('.') || host.contains("..")) {
@@ -454,7 +493,12 @@ object MarkdownEdits {
         val innerStart = left.end
         val innerEnd = right.start
         if (start < innerStart || end > innerEnd) return false
-        return !(start == innerStart && end == innerEnd)
+        if (start == innerStart && end == innerEnd) return false
+        // Avoid treating the closing delimiter of one span and the opening delimiter of a
+        // later unrelated span as enclosing the selected plain text between them.
+        val openingRunFollowedByContent = innerStart < text.length && !text[innerStart].isWhitespace()
+        val closingRunPrecededByContent = innerEnd > 0 && !text[innerEnd - 1].isWhitespace()
+        return openingRunFollowedByContent && closingRunPrecededByContent
     }
 
     private fun findNearestRunLeft(text: String, index: Int, chars: Set<Char>): MarkerRun? {
@@ -636,19 +680,75 @@ object MarkdownEdits {
 
     private fun collectReferenceDefinitions(text: String): Set<String> {
         val labels = mutableSetOf<String>()
+        var fenceChar: Char? = null
+        var fenceLength = 0
         for (rawLine in text.split('\n')) {
-            var line = rawLine
-            repeat(3) {
-                if (line.startsWith(" ")) line = line.substring(1)
+            val line = stripBlockQuoteMarkers(stripLeadingSpacesUpTo3(rawLine))
+            var fenceIndex = 0
+            while (fenceIndex < line.length && fenceIndex < 3 && line[fenceIndex] == ' ') fenceIndex++
+            val ch = line.getOrNull(fenceIndex)
+            if (ch == '`' || ch == '~') {
+                var fenceEnd = fenceIndex
+                while (fenceEnd < line.length && line[fenceEnd] == ch) fenceEnd++
+                val count = fenceEnd - fenceIndex
+                val rest = line.substring(fenceEnd)
+                if (fenceChar == null) {
+                    if (count >= 3 && !(ch == '`' && rest.contains('`'))) {
+                        fenceChar = ch
+                        fenceLength = count
+                    }
+                    continue
+                }
+                if (ch == fenceChar && count >= fenceLength && rest.isBlank()) {
+                    fenceChar = null
+                    fenceLength = 0
+                }
+                continue
             }
+            if (fenceChar != null) continue
             if (!line.startsWith("[") || line.startsWith("![")) continue
-            val close = line.indexOf(']')
-            if (close <= 1 || close + 1 >= line.length || line[close + 1] != ':') continue
-            val label = line.substring(1, close)
+            var depth = 0
+            var i = 0
+            var closeIndex = -1
+            while (i < line.length) {
+                val current = line[i]
+                if (current == '\\') {
+                    i += 2
+                    continue
+                }
+                if (current == '[') {
+                    depth++
+                } else if (current == ']') {
+                    depth--
+                    if (depth == 0) {
+                        closeIndex = i
+                        break
+                    }
+                }
+                i++
+            }
+            if (closeIndex <= 1 || closeIndex + 1 >= line.length || line[closeIndex + 1] != ':') continue
+            val label = line.substring(1, closeIndex)
             if (label.isBlank()) continue
             labels += normalizeReferenceLabel(label)
         }
         return labels
+    }
+
+    private fun stripLeadingSpacesUpTo3(line: String): String {
+        var index = 0
+        while (index < line.length && index < 3 && line[index] == ' ') index++
+        return line.substring(index)
+    }
+
+    private fun stripBlockQuoteMarkers(line: String): String {
+        var current = line
+        repeat(16) {
+            val trimmed = stripLeadingSpacesUpTo3(current)
+            if (!trimmed.startsWith(">")) return current
+            current = trimmed.substring(1).let { if (it.startsWith(" ")) it.substring(1) else it }
+        }
+        return current
     }
 
     private fun scanProtectedRange(
@@ -719,10 +819,6 @@ object MarkdownEdits {
     private fun findClosingBacktickRun(text: String, start: Int, limit: Int, runLength: Int): Int {
         var i = start
         while (i < limit) {
-            if (text[i] == '\\') {
-                i += 2
-                continue
-            }
             if (text[i] == '`') {
                 val run = countRun(text, i, limit, '`')
                 if (run == runLength) return i
@@ -937,7 +1033,6 @@ object MarkdownEdits {
         val prefixEnd = match.range.last + 1
         if (cursorInLine < prefixEnd) return null
         val contentAfterPrefix = line.substring(prefixEnd)
-        val restAfterCursor = oldText.substring(cursor, lineEnd)
 
         if (contentAfterPrefix.isBlank()) {
             val newTextResult = oldText.substring(0, lineStart) + oldText.substring(lineStart + prefixEnd)
@@ -946,8 +1041,8 @@ object MarkdownEdits {
 
         val nextPrefix = if (orderedMatch != null) {
             val current = orderedMatch.groupValues[1].toLongOrNull() ?: return null
+            if (current >= Int.MAX_VALUE) return null
             val next = current + 1
-            if (next > Int.MAX_VALUE) return null
             "$next. "
         } else {
             val marker = unorderedMatch!!.groupValues[1]

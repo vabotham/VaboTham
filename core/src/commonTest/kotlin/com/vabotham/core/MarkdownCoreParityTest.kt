@@ -18,6 +18,8 @@ class MarkdownCoreParityTest {
         assertEquals("https://example.com:8443/x", MarkdownEdits.normalizeHttpUrl("example.com:8443/x"))
         assertEquals("https://192.168.1.2:8080", MarkdownEdits.normalizeHttpUrl("192.168.1.2:8080"))
         assertEquals("https://[::1]:3001/path", MarkdownEdits.normalizeHttpUrl("[::1]:3001/path"))
+        assertEquals("https://[2001:db8::1]/x", MarkdownEdits.normalizeHttpUrl("https://[2001:db8::1]/x"))
+        assertEquals("https://[::ffff:192.0.2.128]", MarkdownEdits.normalizeHttpUrl("https://[::ffff:192.0.2.128]"))
         assertEquals("https://例え.テスト", MarkdownEdits.normalizeHttpUrl("例え.テスト"))
         assertEquals("http://myserver", MarkdownEdits.normalizeHttpUrl("http://myserver"))
         assertEquals("https://example.com/path?query=1#frag", MarkdownEdits.normalizeHttpUrl("example.com/path?query=1#frag"))
@@ -43,6 +45,9 @@ class MarkdownCoreParityTest {
         assertNull(MarkdownEdits.normalizeHttpUrl("https://-bad.example.com"))
         assertNull(MarkdownEdits.normalizeHttpUrl("https://bad..example.com"))
         assertNull(MarkdownEdits.normalizeHttpUrl("https://999.999.999.999"))
+        assertNull(MarkdownEdits.normalizeHttpUrl("https://[::::]"))
+        assertNull(MarkdownEdits.normalizeHttpUrl("https://[1:2:3:4:5:6:7:8:9]"))
+        assertNull(MarkdownEdits.normalizeHttpUrl("https://[1:2:3:4:5:6:7::8::9]"))
         assertNull(MarkdownEdits.normalizeHttpUrl("https://example.com/a b"))
         assertNull(MarkdownEdits.normalizeHttpUrl("https://example.com/\u0007"))
         assertNull(MarkdownEdits.normalizeHttpUrl("https://example.com\\evil.com"))
@@ -66,7 +71,9 @@ class MarkdownCoreParityTest {
     @Test
     fun referenceLabelNormalizationMatchesCommonMark() {
         assertEquals("foo bar", MarkdownEdits.normalizeReferenceLabel("  Foo \n\t Bar  "))
-        assertEquals("foo bar", MarkdownEdits.normalizeReferenceLabel("[ Foo  Bar ]"))
+        assertEquals("[foo]", MarkdownEdits.normalizeReferenceLabel("[foo]"))
+        assertEquals("[[foo]]", MarkdownEdits.normalizeReferenceLabel("[[foo]]"))
+        assertEquals("a]b", MarkdownEdits.normalizeReferenceLabel("a\\]b"))
         assertEquals("x", MarkdownEdits.normalizeReferenceLabel("X"))
     }
 
@@ -128,6 +135,9 @@ class MarkdownCoreParityTest {
 
     @Test
     fun markerRunEdgeCasesAndLinksNoOp() {
+        // Plain text between two separate formatted spans must still wrap.
+        assertEquals("*a* *b* *c*", MarkdownEdits.toggleItalic("*a* b *c*", 4, 5, "italic")!!.text)
+        assertEquals("**a** **b** **c**", MarkdownEdits.toggleBold("**a** b **c**", 6, 7, "bold")!!.text)
         // Strict subset inside an existing style span.
         assertNull(MarkdownEdits.toggleBold("**word**", 3, 5, "bold"))
         // Asymmetric selection includes one side's markers / partial content.
@@ -178,6 +188,12 @@ class MarkdownCoreParityTest {
         val shortcut = "[Foo  Bar]\n\n[foo bar]: https://example.com"
         assertIs<MarkdownLinkTarget.Blocked>(MarkdownEdits.linkTarget(shortcut, 2, 4))
         assertIs<MarkdownLinkTarget.NewLink>(MarkdownEdits.linkTarget("[Foo  Bar]", 2, 4))
+        // Definitions inside fenced code blocks are not real definitions.
+        val fencedDef = "```\n[foo]: https://example.com\n```\n[foo]"
+        assertIs<MarkdownLinkTarget.NewLink>(MarkdownEdits.linkTarget(fencedDef, fencedDef.length - 2, fencedDef.length - 2))
+        // Escaped bracket labels use the same normalization as the preview parser.
+        val escapedLabel = "[a\\]b]\n\n[a\\]b]: https://example.com"
+        assertIs<MarkdownLinkTarget.Blocked>(MarkdownEdits.linkTarget(escapedLabel, 2, 2))
 
         // Image syntax is excluded/no-op for link editing.
         assertIs<MarkdownLinkTarget.Blocked>(MarkdownEdits.linkTarget("![alt](https://example.com/x.png)", 2, 2))
@@ -226,6 +242,10 @@ class MarkdownCoreParityTest {
         val tildeOpen = "~~~\n- item"
         assertNull(enter(tildeOpen, tildeOpen.length))
         assertNull(enter("999999999999999999999. item", 26))
+        val longOverflow = "9223372036854775807. item"
+        assertNull(enter(longOverflow, longOverflow.length))
+        val intOverflow = "2147483647. item"
+        assertNull(enter(intOverflow, intOverflow.length))
         assertFalse(MarkdownEdits.isInsideFencedCodeBlock("```\ncode\n```", 12))
         assertTrue(MarkdownEdits.isInsideFencedCodeBlock("~~~\ncode", 9))
     }
