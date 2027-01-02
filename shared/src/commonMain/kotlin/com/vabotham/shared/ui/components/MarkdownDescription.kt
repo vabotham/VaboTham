@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -47,6 +48,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,6 +66,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -93,6 +97,89 @@ import com.vabotham.shared.ui.theme.ensureAccentContrast
 /** Default to Preview when an existing description has content or the board is read-only; Write when blank and editable. */
 internal fun initialMarkdownPreviewMode(description: String, readOnly: Boolean): Boolean =
     readOnly || description.isNotBlank()
+
+private val SelectionClearingKeys = setOf(
+    Key.DirectionLeft,
+    Key.DirectionRight,
+    Key.DirectionUp,
+    Key.DirectionDown,
+    Key.MoveHome,
+    Key.MoveEnd,
+    Key.PageUp,
+    Key.PageDown,
+)
+
+/**
+ * Remembers editor selection across toolbar focus loss. Compose collapses the text field selection
+ * when focus moves to a toolbar button; pointer presses capture the pre-loss range, while the
+ * remembered selection supports keyboard activation and clears on real edits/cursor movement.
+ */
+internal class MarkdownSelectionTracker {
+    private var rememberedSelection: TextRange? = null
+    private var rememberedText: String = ""
+    private var toolbarPressSelection: TextRange? = null
+    private var toolbarPressText: String = ""
+
+    fun onValueChange(value: TextFieldValue) {
+        when {
+            !value.selection.collapsed -> {
+                rememberedSelection = value.selection
+                rememberedText = value.text
+                clearToolbarPress()
+            }
+            value.text != rememberedText -> {
+                rememberedSelection = null
+                rememberedText = value.text
+                clearToolbarPress()
+            }
+            toolbarPressText != value.text -> clearToolbarPress()
+        }
+    }
+
+    fun onApplied(value: TextFieldValue) {
+        rememberedSelection = value.selection.takeIf { !it.collapsed }
+        rememberedText = value.text
+        clearToolbarPress()
+    }
+
+    fun captureToolbarPress(value: TextFieldValue) {
+        clearToolbarPress()
+        toolbarPressSelection = resolve(value)
+        toolbarPressText = value.text
+    }
+
+    fun resolve(value: TextFieldValue): TextRange {
+        val pressed = toolbarPressSelection
+        val remembered = rememberedSelection
+        val range = when {
+            pressed != null && toolbarPressText == value.text -> pressed
+            !value.selection.collapsed -> value.selection
+            remembered != null && rememberedText == value.text -> remembered
+            else -> value.selection
+        }
+        return if (range.start <= range.end) range else TextRange(range.end, range.start)
+    }
+
+    fun onEditorPress() {
+        clearRemembered()
+        clearToolbarPress()
+    }
+
+    fun clearRemembered() {
+        rememberedSelection = null
+        rememberedText = ""
+    }
+
+    fun clearToolbarPress() {
+        toolbarPressSelection = null
+        toolbarPressText = ""
+    }
+
+    fun clearAll() {
+        clearRemembered()
+        clearToolbarPress()
+    }
+}
 
 /**
  * Resizable Markdown description editor with formatting toolbar and Preview mode.
@@ -141,6 +228,15 @@ fun MarkdownDescriptionSection(
     var linkSelStart by remember { mutableIntStateOf(0) }
     var linkSelEnd by remember { mutableIntStateOf(0) }
     var linkEditTarget by remember { mutableStateOf<MarkdownLinkTarget.ExistingInlineLink?>(null) }
+    val selectionTracker = remember(cardKey) { MarkdownSelectionTracker() }
+    val currentValue by rememberUpdatedState(value)
+    var sectionHasFocus by remember(cardKey) { mutableStateOf(false) }
+
+    LaunchedEffect(sectionHasFocus, headingMenuExpanded, showLinkDialog, pendingFocus, value.selection.collapsed) {
+        if (!sectionHasFocus && !headingMenuExpanded && !showLinkDialog && !pendingFocus && value.selection.collapsed) {
+            selectionTracker.clearRemembered()
+        }
+    }
 
     // <= 0 means auto-grow up to default cap; positive value is a manual dragged height in dp.
     var manualHeightDp by rememberSaveable { mutableFloatStateOf(-1f) }
@@ -150,18 +246,26 @@ fun MarkdownDescriptionSection(
     val maxHeightDp = 480f
     val manualHeight = manualHeightDp.takeIf { it > 0f }
 
-    fun selectionStart(): Int = minOf(value.selection.start, value.selection.end)
-    fun selectionEnd(): Int = maxOf(value.selection.start, value.selection.end)
+    fun activeSelection(): TextRange = selectionTracker.resolve(value)
 
     fun apply(result: MarkdownEditResult?) {
-        if (result == null) return
-        onValueChange(
-            TextFieldValue(
-                text = result.text,
-                selection = TextRange(result.selectionStart, result.selectionEnd),
-            ),
+        selectionTracker.clearToolbarPress()
+        if (result == null) {
+            selectionTracker.clearRemembered()
+            return
+        }
+        val updated = TextFieldValue(
+            text = result.text,
+            selection = TextRange(result.selectionStart, result.selectionEnd),
         )
+        selectionTracker.onApplied(updated)
+        onValueChange(updated)
         pendingFocus = true
+    }
+
+    fun applyForSelection(edit: (text: String, start: Int, end: Int) -> MarkdownEditResult?) {
+        val selection = activeSelection()
+        apply(edit(value.text, selection.start, selection.end))
     }
 
     fun openExternalLink(raw: String) {
@@ -170,7 +274,10 @@ fun MarkdownDescriptionSection(
     }
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .focusGroup()
+            .onFocusChanged { sectionHasFocus = it.hasFocus },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         // Header row with joined Write | Preview segmented toggle
@@ -188,6 +295,7 @@ fun MarkdownDescriptionSection(
                     if (readOnly && !targetPreview) return@MarkdownModeToggle
                     if (targetPreview && !previewMd) onFinishedEditing()
                     previewMd = targetPreview
+                    selectionTracker.clearAll()
                     if (!targetPreview) pendingFocus = true
                 },
             )
@@ -199,6 +307,16 @@ fun MarkdownDescriptionSection(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.type == PointerEventType.Press) {
+                                    selectionTracker.captureToolbarPress(currentValue)
+                                }
+                            }
+                        }
+                    }
                     .kntHorizontalScrollbar(toolbarScrollState)
                     .horizontalScroll(toolbarScrollState)
                     .padding(bottom = if (toolbarScrollState.maxValue in 1 until Int.MAX_VALUE) 12.dp else 0.dp),
@@ -227,7 +345,10 @@ fun MarkdownDescriptionSection(
                     }
                     DropdownMenu(
                         expanded = headingMenuExpanded,
-                        onDismissRequest = { headingMenuExpanded = false },
+                        onDismissRequest = {
+                            headingMenuExpanded = false
+                            selectionTracker.clearToolbarPress()
+                        },
                         containerColor = c.surface,
                     ) {
                         ScrollableDropdownContent {
@@ -237,14 +358,9 @@ fun MarkdownDescriptionSection(
                                         text = { Text(label, color = c.textPrimary, fontSize = 13.sp) },
                                         onClick = {
                                             headingMenuExpanded = false
-                                            apply(
-                                                MarkdownEdits.heading(
-                                                    value.text,
-                                                    selectionStart(),
-                                                    selectionEnd(),
-                                                    level,
-                                                ),
-                                            )
+                                            applyForSelection { text, start, end ->
+                                                MarkdownEdits.heading(text, start, end, level)
+                                            }
                                         },
                                     )
                                 }
@@ -253,38 +369,49 @@ fun MarkdownDescriptionSection(
                 }
 
                 MarkdownToolButton(KntIcons.FormatBold, stringResource(Res.string.ui_bold)) {
-                    apply(MarkdownEdits.toggleBold(value.text, selectionStart(), selectionEnd(), boldPlaceholder))
+                    applyForSelection { text, start, end ->
+                        MarkdownEdits.toggleBold(text, start, end, boldPlaceholder)
+                    }
                 }
                 MarkdownToolButton(KntIcons.FormatItalic, stringResource(Res.string.ui_italic)) {
-                    apply(MarkdownEdits.toggleItalic(value.text, selectionStart(), selectionEnd(), italicPlaceholder))
+                    applyForSelection { text, start, end ->
+                        MarkdownEdits.toggleItalic(text, start, end, italicPlaceholder)
+                    }
                 }
                 MarkdownToolButton(KntIcons.StrikethroughS, stringResource(Res.string.ui_strikethrough)) {
-                    apply(MarkdownEdits.toggleStrikethrough(value.text, selectionStart(), selectionEnd(), strikethroughPlaceholder))
+                    applyForSelection { text, start, end ->
+                        MarkdownEdits.toggleStrikethrough(text, start, end, strikethroughPlaceholder)
+                    }
                 }
                 MarkdownToolButton(KntIcons.FormatListBulleted, stringResource(Res.string.ui_bulleted_list)) {
-                    apply(MarkdownEdits.bulletList(value.text, selectionStart(), selectionEnd()))
+                    applyForSelection { text, start, end -> MarkdownEdits.bulletList(text, start, end) }
                 }
                 MarkdownToolButton(KntIcons.FormatListNumbered, stringResource(Res.string.ui_numbered_list)) {
-                    apply(MarkdownEdits.numberedList(value.text, selectionStart(), selectionEnd()))
+                    applyForSelection { text, start, end -> MarkdownEdits.numberedList(text, start, end) }
                 }
                 MarkdownToolButton(KntIcons.FormatQuote, stringResource(Res.string.ui_quote)) {
-                    apply(MarkdownEdits.quote(value.text, selectionStart(), selectionEnd()))
+                    applyForSelection { text, start, end -> MarkdownEdits.quote(text, start, end) }
                 }
                 MarkdownToolButton(KntIcons.Code, stringResource(Res.string.ui_inline_code)) {
-                    apply(MarkdownEdits.toggleInlineCode(value.text, selectionStart(), selectionEnd(), codePlaceholder))
+                    applyForSelection { text, start, end ->
+                        MarkdownEdits.toggleInlineCode(text, start, end, codePlaceholder)
+                    }
                 }
                 MarkdownToolButton(KntIcons.Link, stringResource(Res.string.ui_insert_link)) {
-                    when (val target = MarkdownEdits.linkTarget(value.text, selectionStart(), selectionEnd())) {
-                        MarkdownLinkTarget.Blocked -> Unit
+                    val selection = activeSelection()
+                    when (val target = MarkdownEdits.linkTarget(value.text, selection.start, selection.end)) {
+                        MarkdownLinkTarget.Blocked -> selectionTracker.clearToolbarPress()
                         MarkdownLinkTarget.NewLink -> {
+                            selectionTracker.clearAll()
                             linkEditTarget = null
-                            linkSelStart = selectionStart()
-                            linkSelEnd = selectionEnd()
+                            linkSelStart = selection.start
+                            linkSelEnd = selection.end
                             linkUrl = "https://"
                             linkError = null
                             showLinkDialog = true
                         }
                         is MarkdownLinkTarget.ExistingInlineLink -> {
+                            selectionTracker.clearAll()
                             linkEditTarget = target
                             linkUrl = MarkdownEdits.linkDestinationText(value.text, target)
                             linkError = null
@@ -350,16 +477,16 @@ fun MarkdownDescriptionSection(
                             newSelStart = newValue.selection.start,
                             newSelEnd = newValue.selection.end,
                         )
-                        onValueChange(
-                            if (adjusted == null) {
-                                newValue
-                            } else {
-                                TextFieldValue(
-                                    text = adjusted.text,
-                                    selection = TextRange(adjusted.selectionStart, adjusted.selectionEnd),
-                                )
-                            },
-                        )
+                        val nextValue = if (adjusted == null) {
+                            newValue
+                        } else {
+                            TextFieldValue(
+                                text = adjusted.text,
+                                selection = TextRange(adjusted.selectionStart, adjusted.selectionEnd),
+                            )
+                        }
+                        selectionTracker.onValueChange(nextValue)
+                        onValueChange(nextValue)
                     },
                     enabled = !readOnly,
                     placeholder = { Text(stringResource(Res.string.ui_add_details_or_markdown_notes)) },
@@ -368,10 +495,21 @@ fun MarkdownDescriptionSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(fieldHeightModifier)
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (event.type == PointerEventType.Press) {
+                                        selectionTracker.onEditorPress()
+                                    }
+                                }
+                            }
+                        }
                         .focusRequester(focusRequester)
                         .onFocusChanged { focusState ->
                             if (focusState.isFocused) {
                                 hadEditorFocus = true
+                                if (value.selection.collapsed) selectionTracker.clearRemembered()
                             } else if (hadEditorFocus) {
                                 hadEditorFocus = false
                                 onFinishedEditing()
@@ -379,19 +517,27 @@ fun MarkdownDescriptionSection(
                         }
                         .onPreviewKeyEvent { event ->
                             if (readOnly) return@onPreviewKeyEvent false
-                            if (event.type == KeyEventType.KeyDown && event.isCtrlPressed) {
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            selectionTracker.clearToolbarPress()
+                            if (event.isCtrlPressed) {
                                 when (event.key) {
                                     Key.B -> {
-                                        apply(MarkdownEdits.toggleBold(value.text, selectionStart(), selectionEnd(), boldPlaceholder))
-                                        true
+                                        applyForSelection { text, start, end ->
+                                            MarkdownEdits.toggleBold(text, start, end, boldPlaceholder)
+                                        }
+                                        return@onPreviewKeyEvent true
                                     }
                                     Key.I -> {
-                                        apply(MarkdownEdits.toggleItalic(value.text, selectionStart(), selectionEnd(), italicPlaceholder))
-                                        true
+                                        applyForSelection { text, start, end ->
+                                            MarkdownEdits.toggleItalic(text, start, end, italicPlaceholder)
+                                        }
+                                        return@onPreviewKeyEvent true
                                     }
-                                    else -> false
+                                    else -> Unit
                                 }
-                            } else false
+                            }
+                            if (event.key in SelectionClearingKeys) selectionTracker.clearRemembered()
+                            false
                         },
                     shape = RoundedCornerShape(KntRadii.rMd),
                     colors = kntTextFieldColors(boardAccent),
