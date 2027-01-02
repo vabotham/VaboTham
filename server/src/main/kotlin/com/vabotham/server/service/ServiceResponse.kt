@@ -1,10 +1,9 @@
 package com.vabotham.server.service
 
-import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.JsonElement
 
-/** HTTP-level response returned by extracted domain services for REST routes. */
+/** Domain service command result; REST maps `created` to 201 vs 200. */
 data class ServiceResponse(
-    val status: HttpStatusCode,
+    val created: Boolean,
     val body: JsonElement,
 )

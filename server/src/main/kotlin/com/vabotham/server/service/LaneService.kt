@@ -36,7 +36,6 @@ import com.vabotham.server.routes.validUuid
 import com.vabotham.server.routes.validateHexColor
 import com.vabotham.server.routes.validateNonEmpty
 import com.vabotham.server.routes.validateWipLimit
-import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 
@@ -97,7 +96,7 @@ class LaneService(
             if (cnt >= Limits.MAX_LANES_PER_BOARD) {
                 val existing = conn.query("SELECT $LANE_COLS FROM lanes WHERE id = \$1::uuid", laneId).firstOrNull()
                 if (existing != null) {
-                    return@txForUser HttpStatusCode.OK to ensureIdempotentReplay(existing, uid)
+                    return@txForUser false to ensureIdempotentReplay(existing, uid)
                 }
                 throw ApiException.quotaExceeded("maximum of 30 active lanes per board reached")
             }
@@ -114,10 +113,10 @@ class LaneService(
                     conn.query("SELECT $LANE_COLS FROM lanes WHERE id = \$1::uuid", laneId).firstOrNull(),
                     uid,
                 )
-                return@txForUser HttpStatusCode.OK to existing
+                return@txForUser false to existing
             }
             publish = true
-            HttpStatusCode.Created to inserted[0]
+            true to inserted[0]
         }
         if (publish) publishBoardEvent(db, events, uid, boardId, "lane", entityId = laneId)
         return ServiceResponse(result.first, result.second.toJsonObject())
@@ -259,7 +258,7 @@ class LaneService(
                     "SELECT COALESCE(is_done, FALSE) AS is_done FROM lanes WHERE id = \$1::uuid AND board_id = \$2::uuid AND user_id = \$3 AND deleted_at IS NULL FOR UPDATE",
                     targetId, boardId, uid,
                 )
-                if (targetOk.isEmpty()) throw ApiException(HttpStatusCode.NotFound, "not_found", "target lane not found")
+                if (targetOk.isEmpty()) throw ApiException.notFound("target lane not found")
                 val targetIsDone = targetOk[0].bool("is_done")
                 var tail = conn.query(
                     "SELECT position FROM cards WHERE lane_id = \$1::uuid AND user_id = \$2 AND deleted_at IS NULL " +

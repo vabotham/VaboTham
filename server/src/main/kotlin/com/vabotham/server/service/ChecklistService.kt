@@ -30,7 +30,6 @@ import com.vabotham.server.routes.stringField
 import com.vabotham.server.routes.toJsonObject
 import com.vabotham.server.routes.validUuid
 import com.vabotham.server.routes.validateNonEmpty
-import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.JsonObject
 
 class ChecklistService(
@@ -61,7 +60,7 @@ class ChecklistService(
             if (cnt >= Limits.MAX_CHECKLISTS_PER_CARD) {
                 val existing = conn.query("SELECT $CHECKLIST_COLS FROM checklist_items WHERE id = \$1::uuid", itemId).firstOrNull()
                 if (existing != null) {
-                    return@txForUser Triple(HttpStatusCode.OK, ensureIdempotentReplay(existing, uid), null)
+                    return@txForUser Triple(false, ensureIdempotentReplay(existing, uid), null)
                 }
                 throw ApiException.quotaExceeded("maximum of 100 checklist items per card reached")
             }
@@ -77,9 +76,9 @@ class ChecklistService(
                     conn.query("SELECT $CHECKLIST_COLS FROM checklist_items WHERE id = \$1::uuid", itemId).firstOrNull(),
                     uid,
                 )
-                return@txForUser Triple(HttpStatusCode.OK, existing, null)
+                return@txForUser Triple(false, existing, null)
             }
-            Triple(HttpStatusCode.Created, inserted[0], boardId)
+            Triple(true, inserted[0], boardId)
         }
         result.third?.let { boardId ->
             publishBoardEvent(db, events, uid, boardId, "checklist", entityId = itemId)

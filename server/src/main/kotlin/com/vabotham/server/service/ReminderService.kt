@@ -35,7 +35,6 @@ import com.vabotham.server.routes.stringField
 import com.vabotham.server.routes.toJsonObject
 import com.vabotham.server.routes.utc
 import com.vabotham.server.routes.validUuid
-import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
@@ -128,7 +127,7 @@ class ReminderService(
                 reminderId,
             ).firstOrNull()
             if (existing != null) {
-                return@txForUser HttpStatusCode.OK to ensureIdempotentReplay(existing, uid)
+                return@txForUser false to ensureIdempotentReplay(existing, uid)
             }
             val cardCnt = conn.query(
                 "SELECT COUNT(*)::bigint AS cnt FROM reminders WHERE card_id = \$1::uuid AND user_id = \$2 AND deleted_at IS NULL",
@@ -150,11 +149,11 @@ class ReminderService(
                 reminderId, uid,
             )
             if (inserted == 0) {
-                return@txForUser HttpStatusCode.OK to ensureIdempotentReplay(fetched.firstOrNull(), uid)
+                return@txForUser false to ensureIdempotentReplay(fetched.firstOrNull(), uid)
             }
             if (fetched.isEmpty()) throw ApiException.notFound()
             publishBoardId = boardId
-            HttpStatusCode.Created to fetched[0]
+            true to fetched[0]
         }
         publishBoardId?.let { publishBoardEvent(db, events, uid, it, "reminder", entityId = reminderId) }
         return ServiceResponse(result.first, result.second.toJsonObject())

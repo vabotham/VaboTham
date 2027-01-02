@@ -155,7 +155,7 @@ suspend fun ApplicationCall.respondJson(body: JsonElement, status: HttpStatusCod
 }
 
 suspend fun ApplicationCall.respondService(response: ServiceResponse) {
-    respondJson(response.body, response.status)
+    respondJson(response.body, if (response.created) HttpStatusCode.Created else HttpStatusCode.OK)
 }
 
 suspend fun ApplicationCall.respondNoContent() {

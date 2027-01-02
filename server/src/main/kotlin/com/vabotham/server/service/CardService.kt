@@ -45,7 +45,6 @@ import com.vabotham.server.routes.uuidArray
 import com.vabotham.server.routes.validUuid
 import com.vabotham.server.routes.validateDescription
 import com.vabotham.server.routes.validateNonEmpty
-import io.ktor.http.HttpStatusCode
 import java.sql.Connection
 import java.time.Instant
 import java.time.ZoneOffset
@@ -164,6 +163,11 @@ class CardService(
         return pageResponse(items, if (hasMore) lastId else null, hasMore)
     }
 
+    /**
+     * Returns the REST card view (`card`, `tag_ids`, `checklist_items`).
+     * Callers that also need reminders should compose with
+     * [ReminderService.listCardReminders].
+     */
     suspend fun getCard(uid: String, cardId: String): JsonObject {
         if (!validUuid(cardId)) throw ApiException.badRequest("invalid card id")
         return db.read { conn ->
@@ -225,7 +229,7 @@ class CardService(
             if (cnt >= Limits.MAX_ACTIVE_CARDS_PER_BOARD) {
                 val existing = conn.query("SELECT $CARD_COLS FROM cards WHERE id = \$1::uuid", cardId).firstOrNull()
                 if (existing != null) {
-                    return@txForUser Triple(HttpStatusCode.OK, cardView(ensureIdempotentReplay(existing, uid)), null)
+                    return@txForUser Triple(false, cardView(ensureIdempotentReplay(existing, uid)), null)
                 }
                 throw ApiException.quotaExceeded("maximum of 500 active cards per board reached")
             }
@@ -242,9 +246,9 @@ class CardService(
                     conn.query("SELECT $CARD_COLS FROM cards WHERE id = \$1::uuid", cardId).firstOrNull(),
                     uid,
                 )
-                return@txForUser Triple(HttpStatusCode.OK, cardView(existing), null)
+                return@txForUser Triple(false, cardView(existing), null)
             }
-            Triple(HttpStatusCode.Created, cardView(inserted[0]), boardId)
+            Triple(true, cardView(inserted[0]), boardId)
         }
         result.third?.let { boardId ->
             publishBoardEvent(db, events, uid, boardId, "card", entityId = cardId)
@@ -406,7 +410,7 @@ class CardService(
                 "SELECT COALESCE(is_done, FALSE) AS is_done FROM lanes WHERE id = \$1::uuid AND board_id = \$2::uuid AND user_id = \$3 AND deleted_at IS NULL FOR UPDATE",
                 targetLaneId, boardId, uid,
             )
-            if (targetOk.isEmpty()) throw ApiException(HttpStatusCode.NotFound, "not_found", "target lane not found")
+            if (targetOk.isEmpty()) throw ApiException.notFound("target lane not found")
             val targetIsDone = targetOk[0].bool("is_done")
             val beforePos = lookupRank(conn, "cards", beforeId, uid, targetLaneId)
             val afterPos = lookupRank(conn, "cards", afterId, uid, targetLaneId)
@@ -558,7 +562,7 @@ class CardService(
         } else null
 
         val result = db.txForUser(uid) { conn ->
-            fun replayFor(existing: Row): Triple<HttpStatusCode, JsonObject, String?> {
+            fun replayFor(existing: Row): Triple<Boolean, JsonObject, String?> {
                 val existingReplay = ensureIdempotentReplay(existing, uid)
                 val tagIds = conn.query(
                     "SELECT ct.tag_id::text AS tag_id FROM card_tags ct JOIN tags t ON t.id = ct.tag_id AND t.user_id = ct.user_id " +
@@ -570,7 +574,7 @@ class CardService(
                         "AND deleted_at IS NULL ORDER BY position ASC",
                     newCardId, uid,
                 )
-                return Triple(HttpStatusCode.OK, cardView(existingReplay, tagIds, cl), null)
+                return Triple(false, cardView(existingReplay, tagIds, cl), null)
             }
 
             val existingById = conn.query("SELECT $CARD_COLS FROM cards WHERE id = \$1::uuid", newCardId).firstOrNull()
@@ -579,7 +583,7 @@ class CardService(
             val srcBoardId = fetchCardBoardId(conn, sourceCardId, uid) ?: throw ApiException.notFound()
             val targetBoardId = if (targetLaneParam != null) {
                 fetchLaneBoardId(conn, targetLaneParam, uid)
-                    ?: throw ApiException(HttpStatusCode.NotFound, "not_found", "target lane not found")
+                    ?: throw ApiException.notFound("target lane not found")
             } else {
                 srcBoardId
             }
@@ -603,7 +607,7 @@ class CardService(
                     "WHERE id = \$1::uuid AND user_id = \$2 AND board_id = \$3::uuid AND deleted_at IS NULL FOR UPDATE",
                 targetLaneId, uid, targetBoardId,
             )
-            if (lockedLane.isEmpty()) throw ApiException(HttpStatusCode.NotFound, "not_found", "target lane not found")
+            if (lockedLane.isEmpty()) throw ApiException.notFound("target lane not found")
             val targetIsDone = lockedLane[0].bool("is_done")
 
             val cnt = conn.query(
@@ -684,7 +688,7 @@ class CardService(
                 emptyList()
             }
 
-            Triple(HttpStatusCode.Created, cardView(inserted[0], copiedTagIds, copiedChecklists), targetBoardId)
+            Triple(true, cardView(inserted[0], copiedTagIds, copiedChecklists), targetBoardId)
         }
         result.third?.let { boardId ->
             publishBoardEvent(db, events, uid, boardId, "card", entityId = newCardId)

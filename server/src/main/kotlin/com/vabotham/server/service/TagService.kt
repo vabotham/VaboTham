@@ -25,7 +25,6 @@ import com.vabotham.server.routes.toJsonObject
 import com.vabotham.server.routes.validUuid
 import com.vabotham.server.routes.validateHexColor
 import com.vabotham.server.routes.validateNonEmpty
-import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
@@ -70,7 +69,7 @@ class TagService(
             if (cnt >= Limits.MAX_TAGS_PER_BOARD) {
                 val existing = conn.query("SELECT $TAG_COLS FROM tags WHERE id = \$1::uuid", tagId).firstOrNull()
                 if (existing != null) {
-                    return@txForUser HttpStatusCode.OK to ensureIdempotentReplay(existing, uid)
+                    return@txForUser false to ensureIdempotentReplay(existing, uid)
                 }
                 throw ApiException.quotaExceeded("maximum of 200 active tags per board reached")
             }
@@ -86,10 +85,10 @@ class TagService(
                     conn.query("SELECT $TAG_COLS FROM tags WHERE id = \$1::uuid", tagId).firstOrNull(),
                     uid,
                 )
-                return@txForUser HttpStatusCode.OK to existing
+                return@txForUser false to existing
             }
             publish = true
-            HttpStatusCode.Created to inserted[0]
+            true to inserted[0]
         }
         if (publish) publishBoardEvent(db, events, uid, boardId, "tag", entityId = tagId)
         return ServiceResponse(result.first, result.second.toJsonObject())

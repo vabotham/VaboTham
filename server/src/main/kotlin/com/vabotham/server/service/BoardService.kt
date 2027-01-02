@@ -52,7 +52,6 @@ import com.vabotham.server.routes.validUuid
 import com.vabotham.server.routes.validateBoardDescription
 import com.vabotham.server.routes.validateHexColor
 import com.vabotham.server.routes.validateNonEmpty
-import io.ktor.http.HttpStatusCode
 import java.sql.Connection
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -316,7 +315,7 @@ class BoardService(
                 if (existing != null) {
                     ensureIdempotentReplay(existing, uid)
                     val detail = loadBoardDetailObject(conn, boardId, uid) ?: throw ApiException.notFound()
-                    return@txForUser HttpStatusCode.OK to detail
+                    return@txForUser false to detail
                 }
                 throw ApiException.quotaExceeded("maximum of 25 active boards reached")
             }
@@ -333,7 +332,7 @@ class BoardService(
                     uid,
                 )
                 val detail = loadBoardDetailObject(conn, boardId, uid) ?: throw ApiException.notFound()
-                return@txForUser HttpStatusCode.OK to detail
+                return@txForUser false to detail
             }
 
             val laneSpecs = StarterTemplateCatalog.laneSpecs(tpl, acceptLanguage)
@@ -378,7 +377,7 @@ class BoardService(
                 "SELECT $BOARD_COLS FROM boards WHERE id = \$1::uuid AND user_id = \$2",
                 boardId, uid,
             ).first()
-            HttpStatusCode.Created to boardResponse(finalBoard, lanes, cards, emptyList())
+            true to boardResponse(finalBoard, lanes, cards, emptyList())
         }
         if (publish) publishBoardEvent(db, events, uid, boardId, "board", entityId = boardId)
         return ServiceResponse(result.first, result.second)
@@ -391,7 +390,7 @@ class BoardService(
 
     suspend fun getBoardCompact(uid: String, boardId: String): JsonObject {
         if (!validUuid(boardId)) throw ApiException.badRequest("invalid board id")
-        return db.read { conn ->
+        return db.readSnapshot { conn ->
             val boardRows = conn.query(
                 "SELECT $BOARD_COLS FROM boards WHERE id = \$1::uuid AND user_id = \$2 AND deleted_at IS NULL",
                 boardId, uid,

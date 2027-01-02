@@ -5608,6 +5608,44 @@ class RestApiIntegrationTest {
     }
 
     @Test
+    fun readSnapshotUsesRepeatableReadAcrossMultipleReads() {
+        val user = uniqueUser("read_snapshot")
+        val tok = token(user)
+        withApp {
+            val boardId = createBoard(
+                client,
+                tok,
+                jsonBody("name" to "Before", "template" to "blank"),
+            ).obj.obj("board").str("id")
+            val db = Db(dataSource)
+            val observed = db.readSnapshot { conn ->
+                val before = conn.query(
+                    "SELECT name FROM boards WHERE id = \$1::uuid AND user_id = \$2",
+                    boardId,
+                    user,
+                ).first().str("name")
+                dataSource.connection.use { other ->
+                    other.execute(
+                        "UPDATE boards SET name = \$1, updated_at = \$2::timestamptz " +
+                            "WHERE id = \$3::uuid AND user_id = \$4",
+                        "After",
+                        UtcTime.nowUtcIso(),
+                        boardId,
+                        user,
+                    )
+                }
+                val after = conn.query(
+                    "SELECT name FROM boards WHERE id = \$1::uuid AND user_id = \$2",
+                    boardId,
+                    user,
+                ).first().str("name")
+                before to after
+            }
+            assertEquals("Before" to "Before", observed)
+        }
+    }
+
+    @Test
     fun extractedServicesExposeCompactSearchAndTemplateQueries() {
         val user = uniqueUser("service_query")
         val tok = token(user)

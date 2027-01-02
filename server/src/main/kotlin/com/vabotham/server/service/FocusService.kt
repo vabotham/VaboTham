@@ -35,7 +35,6 @@ import com.vabotham.server.routes.toJsonObject
 import com.vabotham.server.routes.utc
 import com.vabotham.server.routes.utcIso
 import com.vabotham.server.routes.validUuid
-import io.ktor.http.HttpStatusCode
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -127,7 +126,7 @@ class FocusService(
                 sessionId,
             ).firstOrNull()
             if (existing != null) {
-                return@txForUser HttpStatusCode.OK to (boardId to ensureIdempotentReplay(existing, uid))
+                return@txForUser false to (boardId to ensureIdempotentReplay(existing, uid))
             }
             val cardCnt = conn.query(
                 "SELECT COUNT(*)::bigint AS cnt FROM focus_sessions WHERE card_id = ${'$'}1::uuid AND user_id = ${'$'}2 AND deleted_at IS NULL",
@@ -162,11 +161,11 @@ class FocusService(
                 sessionId, uid,
             )
             if (inserted == 0) {
-                return@txForUser HttpStatusCode.OK to (boardId to ensureIdempotentReplay(fetched.firstOrNull(), uid))
+                return@txForUser false to (boardId to ensureIdempotentReplay(fetched.firstOrNull(), uid))
             }
             if (fetched.isEmpty()) throw ApiException.notFound()
             publishBoardId = boardId
-            HttpStatusCode.Created to (boardId to fetched[0])
+            true to (boardId to fetched[0])
         }
         publishBoardId?.let { boardId ->
             publishBoardEvent(db, events, uid, boardId, "focus", entityId = sessionId)
