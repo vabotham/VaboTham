@@ -77,6 +77,9 @@
     <string name="lane_readonly_banner">আপনি অফলাইনে আছেন। পুনরায় সংযুক্ত না হওয়া পর্যন্ত শুধু দেখতে পারবেন।</string>
     <string name="language_title">ভাষা</string>
     <string name="markdown_code_placeholder">কোড</string>
+    <string name="markdown_code_block_label">কোড ব্লক</string>
+    <string name="markdown_copy_code_label">কোড কপি করুন</string>
+    <string name="markdown_alert_label">সতর্কতা</string>
     <string name="markdown_heading_short">শিরোনাম %1$d</string>
     <string name="markdown_link_placeholder">লিঙ্কের লেখা</string>
     <string name="markdown_resize_hint">বিবরণের বাক্সের আকার বদলান। টেনে আকার বদলান; রিসেট করতে দুবার ট্যাপ করুন।</string>

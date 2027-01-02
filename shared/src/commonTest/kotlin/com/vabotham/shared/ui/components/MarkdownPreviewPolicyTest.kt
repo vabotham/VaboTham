@@ -4,7 +4,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import com.mikepenz.markdown.annotator.DefaultAnnotatorSettings
+import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
+import com.mikepenz.markdown.model.ReferenceLinkHandler
 import com.mikepenz.markdown.model.State
+import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.parseMarkdown
 import org.intellij.markdown.IElementType
 import org.intellij.markdown.MarkdownElementTypes
@@ -17,6 +24,31 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+
+private fun buildPreviewAnnotatedStringForTest(
+    content: String,
+    node: ASTNode,
+    referenceLinkHandler: ReferenceLinkHandler = NormalizingReferenceLinkHandler(),
+    linkStyle: SpanStyle = SpanStyle(),
+    onOpenLink: (String) -> Unit = {},
+): AnnotatedString {
+    val holder = AnnotatorSettingsHolder()
+    val annotator = markdownAnnotator { childContent, child ->
+        val settings = holder.settings ?: return@markdownAnnotator false
+        appendAnnotatedNode(childContent, child, settings, linkStyle, onOpenLink)
+    }
+    val settings = DefaultAnnotatorSettings(
+        linkTextSpanStyle = TextLinkStyles(style = linkStyle),
+        codeSpanStyle = SpanStyle(fontFamily = FontFamily.Monospace),
+        annotator = annotator,
+        referenceLinkHandler = referenceLinkHandler,
+        highlightSpanStyle = SpanStyle(),
+    )
+    holder.settings = settings
+    return buildAnnotatedString {
+        buildMarkdownAnnotatedString(content, node.children, settings)
+    }
+}
 
 class MarkdownPreviewPolicyTest {
     private val linkStyle = SpanStyle(color = Color.Blue)
@@ -118,6 +150,8 @@ class MarkdownPreviewPolicyTest {
             PreviewCustomDisposition.Suppress,
             previewCustomDisposition(MarkdownElementTypes.LINK_DEFINITION, definition),
         )
+        assertFalse(previewIsRootNodeVisible(definition))
+        assertTrue(previewIsRootNodeVisible(assertNotNull(findFirst(definitionState.node, MarkdownElementTypes.PARAGRAPH))))
 
         val (_, quoteState) = parseSuccess("> quoted")
         val quoteToken = assertNotNull(findFirst(quoteState.node, MarkdownTokenTypes.BLOCK_QUOTE))

@@ -77,6 +77,9 @@
     <string name="lane_readonly_banner">You're offline. Viewing only until you reconnect.</string>
     <string name="language_title">Language</string>
     <string name="markdown_code_placeholder">code</string>
+    <string name="markdown_code_block_label">Code block</string>
+    <string name="markdown_copy_code_label">Copy code</string>
+    <string name="markdown_alert_label">Alert</string>
     <string name="markdown_heading_short">H%1$d</string>
     <string name="markdown_link_placeholder">link text</string>
     <string name="markdown_resize_hint">Resize description box. Drag to resize; double-tap to reset.</string>

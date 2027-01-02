@@ -77,6 +77,9 @@
     <string name="lane_readonly_banner">Offline. Somente leitura até reconectar.</string>
     <string name="language_title">Idioma</string>
     <string name="markdown_code_placeholder">código</string>
+    <string name="markdown_code_block_label">Bloco de código</string>
+    <string name="markdown_copy_code_label">Copiar código</string>
+    <string name="markdown_alert_label">Alerta</string>
     <string name="markdown_heading_short">H%1$d</string>
     <string name="markdown_link_placeholder">texto do link</string>
     <string name="markdown_resize_hint">Redimensione a caixa de descrição. Arraste para redimensionar; toque duas vezes para redefinir.</string>

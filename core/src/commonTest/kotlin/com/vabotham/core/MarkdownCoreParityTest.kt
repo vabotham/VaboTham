@@ -74,6 +74,9 @@ class MarkdownCoreParityTest {
         assertEquals("[foo]", MarkdownEdits.normalizeReferenceLabel("[foo]"))
         assertEquals("[[foo]]", MarkdownEdits.normalizeReferenceLabel("[[foo]]"))
         assertEquals("a]b", MarkdownEdits.normalizeReferenceLabel("a\\]b"))
+        assertEquals("a\\b", MarkdownEdits.normalizeReferenceLabel("a\\b"))
+        assertEquals("a*b", MarkdownEdits.normalizeReferenceLabel("a\\*b"))
+        assertEquals("a\\*b", MarkdownEdits.normalizeReferenceLabelContent("a\\*b"))
         assertEquals("x", MarkdownEdits.normalizeReferenceLabel("X"))
     }
 
@@ -191,9 +194,37 @@ class MarkdownCoreParityTest {
         // Definitions inside fenced code blocks are not real definitions.
         val fencedDef = "```\n[foo]: https://example.com\n```\n[foo]"
         assertIs<MarkdownLinkTarget.NewLink>(MarkdownEdits.linkTarget(fencedDef, fencedDef.length - 2, fencedDef.length - 2))
+        // Four-space indented fences are indented code, not fences.
+        val indentedFence = "    ```\n[id]: https://example.com\n\n[id]"
+        assertIs<MarkdownLinkTarget.Blocked>(
+            MarkdownEdits.linkTarget(indentedFence, indentedFence.length - 2, indentedFence.length - 2),
+        )
+        // Four-space indented quote marker is not a blockquote definition.
+        val indentedQuote = "    > [id]: https://example.com\n\n[id]"
+        assertIs<MarkdownLinkTarget.NewLink>(
+            MarkdownEdits.linkTarget(indentedQuote, indentedQuote.length - 2, indentedQuote.length - 2),
+        )
+        // Quote markers inside an open fence do not close/open fences early.
+        val fenceWithQuote = "```\n> ```\n[id]: https://example.com\n```\n\n[foo]"
+        assertIs<MarkdownLinkTarget.NewLink>(
+            MarkdownEdits.linkTarget(fenceWithQuote, fenceWithQuote.length - 2, fenceWithQuote.length - 2),
+        )
+        // A label line with no destination is not a definition.
+        val emptyDestination = "[id]:\n\n[id]"
+        assertIs<MarkdownLinkTarget.NewLink>(
+            MarkdownEdits.linkTarget(emptyDestination, emptyDestination.length - 2, emptyDestination.length - 2),
+        )
+        // Valid blockquote definitions are still detected.
+        val blockQuoteDef = "> [id]: https://example.com\n\n[id]"
+        assertIs<MarkdownLinkTarget.Blocked>(
+            MarkdownEdits.linkTarget(blockQuoteDef, blockQuoteDef.length - 2, blockQuoteDef.length - 2),
+        )
         // Escaped bracket labels use the same normalization as the preview parser.
         val escapedLabel = "[a\\]b]\n\n[a\\]b]: https://example.com"
         assertIs<MarkdownLinkTarget.Blocked>(MarkdownEdits.linkTarget(escapedLabel, 2, 2))
+        // Code span scanning ignores backslashes for closing-backtick matching.
+        val codeWithSlash = "`a\\` [x](https://example.com)"
+        assertIs<MarkdownLinkTarget.ExistingInlineLink>(MarkdownEdits.linkTarget(codeWithSlash, 6, 6))
 
         // Image syntax is excluded/no-op for link editing.
         assertIs<MarkdownLinkTarget.Blocked>(MarkdownEdits.linkTarget("![alt](https://example.com/x.png)", 2, 2))

@@ -77,6 +77,9 @@
     <string name="lane_readonly_banner">Sin conexión. Solo lectura hasta que vuelvas a conectarte.</string>
     <string name="language_title">Idioma</string>
     <string name="markdown_code_placeholder">código</string>
+    <string name="markdown_code_block_label">Bloque de código</string>
+    <string name="markdown_copy_code_label">Copiar código</string>
+    <string name="markdown_alert_label">Alerta</string>
     <string name="markdown_heading_short">H%1$d</string>
     <string name="markdown_link_placeholder">texto del enlace</string>
     <string name="markdown_resize_hint">Cambia el tamaño del cuadro de descripción. Arrastra para redimensionar; toca dos veces para restablecer.</string>

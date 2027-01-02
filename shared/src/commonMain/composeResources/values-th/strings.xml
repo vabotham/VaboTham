@@ -77,6 +77,9 @@
     <string name="lane_readonly_banner">คุณออฟไลน์อยู่ ดูได้เท่านั้นจนกว่าจะเชื่อมต่ออีกครั้ง</string>
     <string name="language_title">ภาษา</string>
     <string name="markdown_code_placeholder">โค้ด</string>
+    <string name="markdown_code_block_label">บล็อกโค้ด</string>
+    <string name="markdown_copy_code_label">คัดลอกโค้ด</string>
+    <string name="markdown_alert_label">การแจ้งเตือน</string>
     <string name="markdown_heading_short">H%1$d</string>
     <string name="markdown_link_placeholder">ข้อความลิงก์</string>
     <string name="markdown_resize_hint">ปรับขนาดช่องคำอธิบาย ลากเพื่อปรับขนาด แตะสองครั้งเพื่อรีเซ็ต</string>

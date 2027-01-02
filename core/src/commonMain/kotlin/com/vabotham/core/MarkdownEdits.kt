@@ -80,13 +80,20 @@ object MarkdownEdits {
         val inline: ScannedInlineLink? = null,
     )
 
-    /** CommonMark-style reference label content normalization used by both preview and editor guards. */
-    fun normalizeReferenceLabel(label: String): String {
+    private const val ASCII_PUNCTUATION = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
+
+    /** CommonMark-style raw-source reference label normalization (backslash punctuation unescaped). */
+    fun normalizeReferenceLabel(label: String): String = normalizeReferenceLabel(label, unescape = true)
+
+    /** Content-only normalization for parser-provided labels that are already unescaped. */
+    fun normalizeReferenceLabelContent(label: String): String = normalizeReferenceLabel(label, unescape = false)
+
+    private fun normalizeReferenceLabel(label: String, unescape: Boolean): String {
         val unescaped = buildString {
             var i = 0
             while (i < label.length) {
                 val ch = label[i]
-                if (ch == '\\' && i + 1 < label.length) {
+                if (unescape && ch == '\\' && i + 1 < label.length && label[i + 1] in ASCII_PUNCTUATION) {
                     append(label[i + 1])
                     i += 2
                 } else {
@@ -680,59 +687,79 @@ object MarkdownEdits {
 
     private fun collectReferenceDefinitions(text: String): Set<String> {
         val labels = mutableSetOf<String>()
+        val lines = text.split('\n')
         var fenceChar: Char? = null
         var fenceLength = 0
-        for (rawLine in text.split('\n')) {
-            val line = stripBlockQuoteMarkers(stripLeadingSpacesUpTo3(rawLine))
-            var fenceIndex = 0
-            while (fenceIndex < line.length && fenceIndex < 3 && line[fenceIndex] == ' ') fenceIndex++
-            val ch = line.getOrNull(fenceIndex)
-            if (ch == '`' || ch == '~') {
-                var fenceEnd = fenceIndex
-                while (fenceEnd < line.length && line[fenceEnd] == ch) fenceEnd++
-                val count = fenceEnd - fenceIndex
-                val rest = line.substring(fenceEnd)
-                if (fenceChar == null) {
-                    if (count >= 3 && !(ch == '`' && rest.contains('`'))) {
-                        fenceChar = ch
-                        fenceLength = count
+        var lineIndex = 0
+        while (lineIndex < lines.size) {
+            val rawLine = lines[lineIndex]
+            var leadingSpaces = 0
+            while (leadingSpaces < rawLine.length && rawLine[leadingSpaces] == ' ') leadingSpaces++
+            if (leadingSpaces <= 3) {
+                val markerChar = rawLine.getOrNull(leadingSpaces)
+                if (markerChar == '`' || markerChar == '~') {
+                    var fenceEnd = leadingSpaces
+                    while (fenceEnd < rawLine.length && rawLine[fenceEnd] == markerChar) fenceEnd++
+                    val count = fenceEnd - leadingSpaces
+                    val rest = rawLine.substring(fenceEnd)
+                    if (fenceChar == null) {
+                        if (count >= 3 && !(markerChar == '`' && rest.contains('`'))) {
+                            fenceChar = markerChar
+                            fenceLength = count
+                            lineIndex++
+                            continue
+                        }
+                    } else if (markerChar == fenceChar && count >= fenceLength && rest.isBlank()) {
+                        fenceChar = null
+                        fenceLength = 0
+                        lineIndex++
+                        continue
                     }
-                    continue
                 }
-                if (ch == fenceChar && count >= fenceLength && rest.isBlank()) {
-                    fenceChar = null
-                    fenceLength = 0
-                }
+            }
+            if (fenceChar != null) {
+                lineIndex++
                 continue
             }
-            if (fenceChar != null) continue
-            if (!line.startsWith("[") || line.startsWith("![")) continue
-            var depth = 0
-            var i = 0
-            var closeIndex = -1
-            while (i < line.length) {
-                val current = line[i]
-                if (current == '\\') {
-                    i += 2
-                    continue
-                }
-                if (current == '[') {
-                    depth++
-                } else if (current == ']') {
-                    depth--
-                    if (depth == 0) {
-                        closeIndex = i
-                        break
-                    }
-                }
-                i++
+            val candidate = stripBlockQuoteMarkers(stripLeadingSpacesUpTo3(rawLine))
+            val parsed = parseReferenceDefinitionPrefix(candidate)
+            if (parsed != null) {
+                val (label, restAfterColon) = parsed
+                val hasDestination = restAfterColon.isNotBlank() || lines.getOrNull(lineIndex + 1)
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() && !it.startsWith("[") } != null
+                if (hasDestination) labels += normalizeReferenceLabel(label)
             }
-            if (closeIndex <= 1 || closeIndex + 1 >= line.length || line[closeIndex + 1] != ':') continue
-            val label = line.substring(1, closeIndex)
-            if (label.isBlank()) continue
-            labels += normalizeReferenceLabel(label)
+            lineIndex++
         }
         return labels
+    }
+
+    private fun parseReferenceDefinitionPrefix(line: String): Pair<String, String>? {
+        if (!line.startsWith("[") || line.startsWith("![")) return null
+        var depth = 0
+        var i = 0
+        while (i < line.length) {
+            val current = line[i]
+            if (current == '\\') {
+                i += 2
+                continue
+            }
+            when (current) {
+                '[' -> depth++
+                ']' -> {
+                    depth--
+                    if (depth == 0) {
+                        if (i + 1 >= line.length || line[i + 1] != ':') return null
+                        val label = line.substring(1, i)
+                        if (label.isBlank()) return null
+                        return label to line.substring(i + 2)
+                    }
+                }
+            }
+            i++
+        }
+        return null
     }
 
     private fun stripLeadingSpacesUpTo3(line: String): String {
@@ -744,9 +771,8 @@ object MarkdownEdits {
     private fun stripBlockQuoteMarkers(line: String): String {
         var current = line
         repeat(16) {
-            val trimmed = stripLeadingSpacesUpTo3(current)
-            if (!trimmed.startsWith(">")) return current
-            current = trimmed.substring(1).let { if (it.startsWith(" ")) it.substring(1) else it }
+            if (!current.startsWith(">")) return current
+            current = current.substring(1).let { if (it.startsWith(" ")) it.substring(1) else it }
         }
         return current
     }

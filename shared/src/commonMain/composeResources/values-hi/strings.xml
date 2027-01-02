@@ -77,6 +77,9 @@
     <string name="lane_readonly_banner">आप ऑफ़लाइन हैं। फिर से जुड़ने तक केवल देख सकते हैं।</string>
     <string name="language_title">भाषा</string>
     <string name="markdown_code_placeholder">कोड</string>
+    <string name="markdown_code_block_label">कोड ब्लॉक</string>
+    <string name="markdown_copy_code_label">कोड कॉपी करें</string>
+    <string name="markdown_alert_label">चेतावनी</string>
     <string name="markdown_heading_short">H%1$d</string>
     <string name="markdown_link_placeholder">लिंक टेक्स्ट</string>
     <string name="markdown_resize_hint">विवरण बॉक्स का आकार बदलें। आकार बदलने के लिए खींचें; रीसेट करने के लिए दो बार टैप करें।</string>

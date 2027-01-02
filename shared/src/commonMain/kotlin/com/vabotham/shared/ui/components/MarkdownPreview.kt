@@ -37,7 +37,6 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -73,7 +72,9 @@ import com.mikepenz.markdown.utils.getUnescapedTextInNode
 import com.mikepenz.markdown.utils.resolveImageAlt
 import com.vabotham.core.MarkdownEdits
 import com.vabotham.shared.resources.Res
-import com.vabotham.shared.resources.markdown_code_placeholder
+import com.vabotham.shared.resources.markdown_alert_label
+import com.vabotham.shared.resources.markdown_code_block_label
+import com.vabotham.shared.resources.markdown_copy_code_label
 import com.vabotham.shared.resources.ui_nothing_to_preview_yet
 import com.vabotham.shared.resources.ui_quote
 import com.vabotham.shared.ui.theme.KntTheme
@@ -102,7 +103,9 @@ fun MarkdownPreview(
     val c = KntTheme.colors
     val emptyText = stringResource(Res.string.ui_nothing_to_preview_yet)
     val uiQuote = stringResource(Res.string.ui_quote)
-    val codePlaceholder = stringResource(Res.string.markdown_code_placeholder)
+    val codeBlockLabel = stringResource(Res.string.markdown_code_block_label)
+    val copyCodeLabel = stringResource(Res.string.markdown_copy_code_label)
+    val alertLabel = stringResource(Res.string.markdown_alert_label)
     if (markdown.isBlank()) {
         Text(
             text = emptyText,
@@ -194,7 +197,7 @@ fun MarkdownPreview(
         ).also { settingsHolder.settings = it }
     }
 
-    val components = remember(c, uiQuote, codePlaceholder) {
+    val components = remember(c, uiQuote, codeBlockLabel) {
         markdownComponents(
             blockQuote = { model -> PreviewBlockQuote(model) },
             orderedList = { model -> PreviewList(model, ordered = true) },
@@ -204,8 +207,8 @@ fun MarkdownPreview(
             table = { model -> PreviewLiteralSource(model) },
             alert = { model -> PreviewLiteralSource(model) },
             checkbox = { model -> PreviewCheckbox(model) },
-            codeFence = { model -> PreviewCodeBlock(codeFenceText(model.content, model.node), codePlaceholder) },
-            codeBlock = { model -> PreviewCodeBlock(codeBlockText(model.content, model.node), codePlaceholder) },
+            codeFence = { model -> PreviewCodeBlock(codeFenceText(model.content, model.node), codeBlockLabel) },
+            codeBlock = { model -> PreviewCodeBlock(codeBlockText(model.content, model.node), codeBlockLabel) },
             custom = { type, model -> PreviewCustomComponent(type, model) },
         )
     }
@@ -215,15 +218,15 @@ fun MarkdownPreview(
             if (normalized != null) currentOnOpenLink(normalized)
         }
     }
-    val a11yLabels = remember(uiQuote, codePlaceholder) {
+    val a11yLabels = remember(uiQuote, codeBlockLabel, copyCodeLabel, alertLabel) {
         MarkdownA11yLabels(
             blockquote = uiQuote,
-            codeBlock = codePlaceholder,
-            codeBlockWithLanguage = { codePlaceholder },
-            codeLanguage = { codePlaceholder },
-            codeFallbackLanguage = codePlaceholder,
-            copyCode = codePlaceholder,
-            alert = { uiQuote },
+            codeBlock = codeBlockLabel,
+            codeBlockWithLanguage = { codeBlockLabel },
+            codeLanguage = { codeBlockLabel },
+            codeFallbackLanguage = codeBlockLabel,
+            copyCode = copyCodeLabel,
+            alert = { alertLabel },
         )
     }
 
@@ -246,6 +249,19 @@ fun MarkdownPreview(
                 annotator = annotator,
                 components = components,
                 animations = markdownAnimations(animateTextSize = { this }),
+                success = { successState, successComponents, successModifier ->
+                    Column(modifier = successModifier) {
+                        successState.node.children.forEach { node ->
+                            if (previewIsRootNodeVisible(node)) {
+                                MarkdownElement(
+                                    node = node,
+                                    components = successComponents,
+                                    content = successState.content,
+                                )
+                            }
+                        }
+                    }
+                },
             )
         }
     }
@@ -258,7 +274,7 @@ fun MarkdownPreview(
     }
 }
 
-private class AnnotatorSettingsHolder {
+internal class AnnotatorSettingsHolder {
     var settings: AnnotatorSettings? = null
 }
 
@@ -278,7 +294,7 @@ internal class NormalizingReferenceLinkHandler : ReferenceLinkHandler {
         } else {
             trimmed
         }
-        return MarkdownEdits.normalizeReferenceLabel(content)
+        return MarkdownEdits.normalizeReferenceLabelContent(content)
     }
 }
 
@@ -288,7 +304,7 @@ internal class SafeMarkdownUriHandler(private val onOpen: (String) -> Unit) : Ur
     }
 }
 
-private fun AnnotatedString.Builder.appendAnnotatedNode(
+internal fun AnnotatedString.Builder.appendAnnotatedNode(
     content: String,
     child: ASTNode,
     settings: AnnotatorSettings,
@@ -571,6 +587,9 @@ private val LocalPreviewListDepth = androidx.compose.runtime.compositionLocalOf 
 
 internal enum class PreviewCustomDisposition { Suppress, LiteralSource, Recurse, RawLeaf }
 
+internal fun previewIsRootNodeVisible(node: ASTNode): Boolean =
+    previewCustomDisposition(node.type, node) != PreviewCustomDisposition.Suppress
+
 internal fun previewCustomDisposition(type: IElementType, node: ASTNode): PreviewCustomDisposition = when (type) {
     MarkdownElementTypes.HTML_BLOCK -> PreviewCustomDisposition.LiteralSource
     MarkdownElementTypes.LINK_DEFINITION,
@@ -805,30 +824,5 @@ private fun PreviewCustomComponent(type: IElementType, model: MarkdownComponentM
                 )
             }
         }
-    }
-}
-
-internal fun buildPreviewAnnotatedStringForTest(
-    content: String,
-    node: ASTNode,
-    referenceLinkHandler: ReferenceLinkHandler = NormalizingReferenceLinkHandler(),
-    linkStyle: SpanStyle = SpanStyle(),
-    onOpenLink: (String) -> Unit = {},
-): AnnotatedString {
-    val holder = AnnotatorSettingsHolder()
-    val annotator = markdownAnnotator { childContent, child ->
-        val settings = holder.settings ?: return@markdownAnnotator false
-        appendAnnotatedNode(childContent, child, settings, linkStyle, onOpenLink)
-    }
-    val settings = DefaultAnnotatorSettings(
-        linkTextSpanStyle = TextLinkStyles(style = linkStyle),
-        codeSpanStyle = SpanStyle(fontFamily = FontFamily.Monospace),
-        annotator = annotator,
-        referenceLinkHandler = referenceLinkHandler,
-        highlightSpanStyle = SpanStyle(),
-    )
-    holder.settings = settings
-    return buildAnnotatedString {
-        buildMarkdownAnnotatedString(content, node.children, settings)
     }
 }

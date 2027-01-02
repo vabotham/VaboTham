@@ -30,6 +30,8 @@ class MarkdownDescriptionTest {
         handler.store("[Baz  Qux]", "https://baz.example")
         assertEquals("https://baz.example", handler.find("baz qux"))
         assertEquals("https://baz.example", handler.find("[BAZ\tQUX]"))
+        handler.store("[a\\b]", "https://slash.example")
+        assertEquals("https://slash.example", handler.find("a\\b"))
     }
 
     @Test
