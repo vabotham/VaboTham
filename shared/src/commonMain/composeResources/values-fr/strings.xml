@@ -99,9 +99,6 @@
     <string name="move_card_named">Déplacer « %1$s »</string>
     <string name="nav_boards">Tableaux</string>
     <string name="nav_boards_section">TABLEAUX</string>
-    <string name="nav_focus_section">CONCENTRATION</string>
-    <string name="rail_offline">Hors ligne</string>
-    <string name="rail_syncing">Synchro…</string>
     <string name="rail_settings">Réglages</string>
     <string name="rail_focus">Concentration</string>
     <string name="offline_banner">Hors ligne. Reconnexion dès que possible.</string>
@@ -175,8 +172,6 @@
     <string name="ui_clear_filters">Effacer les filtres</string>
     <string name="ui_close">Fermer</string>
     <string name="ui_close_archive">Fermer les archives</string>
-    <string name="ui_collapse_boards">Réduire les tableaux</string>
-    <string name="ui_collapse_focus">Réduire la concentration</string>
     <string name="ui_collapse_lane">Réduire la liste</string>
     <string name="ui_color_dot">Point de couleur</string>
     <string name="ui_completed">Terminé</string>
@@ -218,8 +213,6 @@
     <string name="ui_emoji">Émoji</string>
     <string name="ui_enter_a_valid_http_or_https_url">Saisissez un lien web valide (par exemple, https://example.com).</string>
     <string name="ui_enter_one_valid_emoji">Saisissez un émoji valide.</string>
-    <string name="ui_expand_boards">Développer les tableaux</string>
-    <string name="ui_expand_focus">Développer la concentration</string>
     <string name="ui_expand_lane">Développer la liste</string>
     <string name="ui_fill_with_sample_cards">Ajouter des tâches d’exemple</string>
     <string name="ui_filter_by_tags">Filtrer par étiquettes</string>
@@ -232,7 +225,6 @@
     <string name="ui_heading_3">Titre 3</string>
     <string name="ui_hide_emoji_picker">Masquer le sélecteur d’émojis</string>
     <string name="ui_hide_search">Masquer la recherche</string>
-    <string name="ui_hide_sidebar">Masquer la barre latérale</string>
     <string name="ui_idea">Idée</string>
     <string name="ui_import_board">Importer un tableau</string>
     <string name="ui_importing">Importation...</string>
@@ -329,7 +321,6 @@
     <string name="ui_send_test_notification">Envoyer une notification de test</string>
     <string name="ui_sessions">Sessions</string>
     <string name="ui_set">Définir</string>
-    <string name="ui_show_sidebar">Afficher la barre latérale</string>
     <string name="ui_sign_in_or_create_account">Se connecter ou créer un compte</string>
     <string name="ui_sign_out">Se déconnecter</string>
     <string name="ui_signed_in">Connecté</string>
@@ -376,8 +367,6 @@
     <string name="ui_filter_by_tags_title">Filtrer par étiquettes</string>
     <string name="ui_move_to_lane_heading">DÉPLACER VERS</string>
     <string name="ui_add_card_fab">Ajouter une tâche</string>
-    <string name="ui_switch_to_light_mode_lower">Passer en mode clair</string>
-    <string name="ui_switch_to_dark_mode_lower">Passer en mode sombre</string>
     <string name="err_validation">Veuillez vérifier votre saisie et réessayer.</string>
     <string name="err_bad_request">Action impossible pour le moment. Veuillez réessayer.</string>
     <string name="err_unauthorized">Votre session a expiré. Veuillez vous reconnecter.</string>
@@ -547,6 +536,7 @@
     <string name="agenda_truncated">Affichage des 200 premières tâches à venir.</string>
     <string name="focus_nav_session">Session</string>
     <string name="focus_nav_insights">Statistiques</string>
+    <string name="focus_insights_tab_overview">Aperçu</string>
     <string name="focus_nav_history">Historique</string>
     <string name="focus_filter_due_today">Pour aujourd’hui</string>
     <string name="focus_filter_in_progress">En cours</string>
@@ -565,8 +555,6 @@
     <string name="focus_history_subtitle">Sessions terminées et arrêtées regroupées par jour.</string>
     <string name="focus_range_all">Tout</string>
     <string name="focus_all_boards">Tous les tableaux</string>
-    <string name="focus_collapse_sidebar">Masquer le panneau</string>
-    <string name="focus_show_sidebar">Afficher le panneau</string>
     <string name="focus_history_subtitle_board">%1$s · Sessions terminées et arrêtées regroupées par jour.</string>
     <string name="focus_decrease_5m">Réduire de 5 minutes</string>
     <string name="focus_increase_5m">Augmenter de 5 minutes</string>

@@ -125,7 +125,9 @@ import org.jetbrains.compose.resources.stringResource
 import com.vabotham.shared.ui.theme.KntRadii
 import com.vabotham.shared.ui.theme.KntSizes
 
-enum class FocusView { Session, Insights, History }
+enum class FocusView { Session, Insights }
+
+private enum class InsightsTab { Overview, History }
 
 private enum class FocusTaskFilter { DueToday, InProgress, Recent, All }
 
@@ -323,8 +325,6 @@ fun FocusSessionView(
     onSelectBoardFilter: ((String?) -> Unit)? = null,
     preselectedCardId: String? = null,
     preselectedMinutes: Int? = null,
-    panelCollapsed: Boolean? = null,
-    onTogglePanel: (() -> Unit)? = null,
     onStartFocus: (cardId: String, cardTitle: String, durationSeconds: Int) -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -407,15 +407,6 @@ fun FocusSessionView(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(stringResource(Res.string.focus_nav_session), color = c.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                         Text(stringResource(Res.string.ui_one_task_at_a_time), color = c.textSecondary, fontSize = 13.sp)
-                    }
-                    if (focus.state != FocusState.Idle && onTogglePanel != null && panelCollapsed != null) {
-                        TextButton(onClick = onTogglePanel) {
-                            Text(
-                                if (panelCollapsed) stringResource(Res.string.focus_show_sidebar) else stringResource(Res.string.focus_collapse_sidebar),
-                                color = c.textSecondary,
-                                fontSize = 12.sp,
-                            )
-                        }
                     }
                     TextButton(onClick = onBackToBoard) {
                         Text(
@@ -1310,8 +1301,16 @@ fun FocusInsightsView(
     onSelectBoardFilter: ((String?) -> Unit)? = null,
     onSelectRange: (Int) -> Unit,
     onJumpToCard: (boardId: String?, cardId: String) -> Unit,
+    sessions: List<FocusSession> = emptyList(),
+    sessionsLoading: Boolean = false,
+    sessionsHasMore: Boolean = false,
+    readOnly: Boolean = false,
+    onLoadMoreSessions: () -> Unit = {},
+    onRepeatSession: (cardId: String, plannedMinutes: Int) -> Unit = { _, _ -> },
+    onDeleteSession: (String) -> Unit = {},
 ) {
     val c = KntTheme.colors
+    var activeTab by rememberSaveable { mutableStateOf(InsightsTab.Overview) }
     val palette = if (c.dark) InsightSeriesPaletteDark else InsightSeriesPaletteLight
     val days = stats?.days.orEmpty()
     val sortedCards = remember(stats) { stats?.cards.orEmpty().sortedByDescending { it.focusedSeconds } }
@@ -1334,6 +1333,9 @@ fun FocusInsightsView(
         val isWide = maxWidth >= 700.dp
         val outerPad = if (isWide) 24.dp else 14.dp
         val insightsScrollState = rememberScrollState()
+        LaunchedEffect(activeTab) {
+            insightsScrollState.scrollTo(0)
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1348,13 +1350,66 @@ fun FocusInsightsView(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(Res.string.focus_nav_insights), color = c.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        if (boardName != null) stringResource(Res.string.focus_insights_subtitle_board, boardName) else stringResource(Res.string.focus_insights_subtitle),
-                        color = c.textSecondary,
-                        fontSize = 13.sp,
-                    )
+                    val subtitle = when (activeTab) {
+                        InsightsTab.Overview ->
+                            if (boardName != null) stringResource(Res.string.focus_insights_subtitle_board, boardName)
+                            else stringResource(Res.string.focus_insights_subtitle)
+                        InsightsTab.History ->
+                            boardName?.let { stringResource(Res.string.focus_history_subtitle_board, it) }
+                                ?: stringResource(Res.string.focus_history_subtitle)
+                    }
+                    Text(subtitle, color = c.textSecondary, fontSize = 13.sp)
                 }
-                if (loading && stats == null) {
+                // Joined segmented pill switching Overview | History under one shared scroll container
+                Surface(
+                    shape = RoundedCornerShape(KntRadii.rPill),
+                    color = c.surfaceAlt,
+                    border = BorderStroke(1.dp, c.border),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        listOf(
+                            InsightsTab.Overview to stringResource(Res.string.focus_insights_tab_overview),
+                            InsightsTab.History to stringResource(Res.string.focus_nav_history),
+                        ).forEach { (tab, label) ->
+                            val selected = activeTab == tab
+                            val activeText = ensureAccentContrast(boardAccent, c.surface, 4.5f)
+                            Surface(
+                                shape = RoundedCornerShape(KntRadii.rPill),
+                                color = if (selected) c.surface else Color.Transparent,
+                                shadowElevation = if (selected) 1.dp else 0.dp,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(KntRadii.rPill))
+                                    .clickable { activeTab = tab },
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (selected) activeText else c.textSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                if (activeTab == InsightsTab.History) {
+                    FocusHistoryContent(
+                        sessions = sessions,
+                        sessionsLoading = sessionsLoading,
+                        sessionsHasMore = sessionsHasMore,
+                        boardAccent = boardAccent,
+                        boards = boards,
+                        selectedBoardFilterId = selectedBoardFilterId,
+                        onSelectBoardFilter = onSelectBoardFilter,
+                        readOnly = readOnly,
+                        onLoadMoreSessions = onLoadMoreSessions,
+                        onRepeatSession = onRepeatSession,
+                        onDeleteSession = onDeleteSession,
+                    )
+                } else if (loading && stats == null) {
                     Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = boardAccent)
                     }
@@ -1497,12 +1552,11 @@ fun FocusInsightsView(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FocusHistoryView(
+private fun FocusHistoryContent(
     sessions: List<FocusSession>,
     sessionsLoading: Boolean,
     sessionsHasMore: Boolean,
     boardAccent: Color,
-    boardName: String? = null,
     boards: List<Board> = emptyList(),
     selectedBoardFilterId: String? = null,
     onSelectBoardFilter: ((String?) -> Unit)? = null,
@@ -1530,209 +1584,187 @@ fun FocusHistoryView(
             .associate { it.key to it.value }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val outerPad = if (maxWidth >= 700.dp) 24.dp else 16.dp
-        val historyScrollState = rememberScrollState()
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .kntVerticalScrollbar(historyScrollState)
-                .verticalScroll(historyScrollState)
-                .padding(outerPad),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().widthIn(max = 920.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(Res.string.focus_nav_history), color = c.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    boardName?.let { stringResource(Res.string.focus_history_subtitle_board, it) }
-                        ?: stringResource(Res.string.focus_history_subtitle),
-                    color = c.textSecondary,
-                    fontSize = 13.sp,
-                )
-            }
-            if (boards.isNotEmpty() && onSelectBoardFilter != null) {
-                FocusBoardFilterBar(
-                    boards = boards,
-                    selectedBoardId = selectedBoardFilterId,
-                    accent = boardAccent,
-                    onSelectBoard = onSelectBoardFilter,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(7, 14, 30, 0).forEach { days ->
-                    val selected = filterDays == days
-                    Surface(
-                        shape = RoundedCornerShape(KntRadii.rPill),
-                        color = if (selected) c.accentSoft else c.surfaceAlt,
-                        border = BorderStroke(1.dp, if (selected) boardAccent else c.border),
-                        modifier = Modifier.clickable { filterDays = days },
-                    ) {
-                        Text(
-                            if (days == 0) stringResource(Res.string.focus_range_all) else stringResource(Res.string.focus_range_days, days),
-                            color = if (selected) c.textPrimary else c.textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
-                    }
-                }
-            }
-            if (sessionsLoading && sessions.isEmpty()) {
-                Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = boardAccent)
-                }
-            } else if (grouped.isEmpty()) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (boards.isNotEmpty() && onSelectBoardFilter != null) {
+            FocusBoardFilterBar(
+                boards = boards,
+                selectedBoardId = selectedBoardFilterId,
+                accent = boardAccent,
+                onSelectBoard = onSelectBoardFilter,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(7, 14, 30, 0).forEach { days ->
+                val selected = filterDays == days
                 Surface(
-                    shape = RoundedCornerShape(KntRadii.rXl),
-                    color = c.surface,
-                    border = BorderStroke(1.dp, c.border),
-                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(KntRadii.rPill),
+                    color = if (selected) c.accentSoft else c.surfaceAlt,
+                    border = BorderStroke(1.dp, if (selected) boardAccent else c.border),
+                    modifier = Modifier.clickable { filterDays = days },
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp, horizontal = 20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(painterResource(KntIcons.History), contentDescription = null, tint = boardAccent, modifier = Modifier.size(26.dp))
-                        Text(stringResource(Res.string.focus_history_empty), color = c.textSecondary, fontSize = 13.sp)
-                    }
+                    Text(
+                        if (days == 0) stringResource(Res.string.focus_range_all) else stringResource(Res.string.focus_range_days, days),
+                        color = if (selected) c.textPrimary else c.textSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
                 }
-            } else {
-                grouped.forEach { (dateKey, daySessions) ->
-                    val dayTotal = daySessions.sumOf { it.focusedSeconds }
-                    val dayLabel = when (dateKey) {
-                        todayKey -> stringResource(Res.string.ui_today)
-                        yesterdayKey -> stringResource(Res.string.focus_yesterday)
-                        else -> formatDayWithWeekday(dateKey)
+            }
+        }
+        if (sessionsLoading && sessions.isEmpty()) {
+            Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = boardAccent)
+            }
+        } else if (grouped.isEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(KntRadii.rXl),
+                color = c.surface,
+                border = BorderStroke(1.dp, c.border),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp, horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(painterResource(KntIcons.History), contentDescription = null, tint = boardAccent, modifier = Modifier.size(26.dp))
+                    Text(stringResource(Res.string.focus_history_empty), color = c.textSecondary, fontSize = 13.sp)
+                }
+            }
+        } else {
+            grouped.forEach { (dateKey, daySessions) ->
+                val dayTotal = daySessions.sumOf { it.focusedSeconds }
+                val dayLabel = when (dateKey) {
+                    todayKey -> stringResource(Res.string.ui_today)
+                    yesterdayKey -> stringResource(Res.string.focus_yesterday)
+                    else -> formatDayWithWeekday(dateKey)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(dayLabel, color = c.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text(formatDuration(dayTotal), color = c.textMuted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                }
+                daySessions.forEach { session ->
+                    val startParts = UtcTime.utcIsoToLocalParts(session.startedAt)
+                    val endParts = UtcTime.utcIsoToLocalParts(session.endedAt)
+                    val rangeText = if (startParts != null && endParts != null) {
+                        "${formatLocalTime12(startParts.hour, startParts.minute)} → ${formatLocalTime12(endParts.hour, endParts.minute)}"
+                    } else {
+                        formatSessionDate(session.startedAt)
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    val statusColor = if (session.status == "completed") c.successText else c.textSecondary
+                    Surface(
+                        shape = RoundedCornerShape(KntRadii.rLg),
+                        color = c.surface,
+                        border = BorderStroke(1.dp, c.border),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(dayLabel, color = c.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Text(formatDuration(dayTotal), color = c.textMuted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
-                    }
-                    daySessions.forEach { session ->
-                        val startParts = UtcTime.utcIsoToLocalParts(session.startedAt)
-                        val endParts = UtcTime.utcIsoToLocalParts(session.endedAt)
-                        val rangeText = if (startParts != null && endParts != null) {
-                            "${formatLocalTime12(startParts.hour, startParts.minute)} → ${formatLocalTime12(endParts.hour, endParts.minute)}"
-                        } else {
-                            formatSessionDate(session.startedAt)
-                        }
-                        val statusColor = if (session.status == "completed") c.successText else c.textSecondary
-                        Surface(
-                            shape = RoundedCornerShape(KntRadii.rLg),
-                            color = c.surface,
-                            border = BorderStroke(1.dp, c.border),
-                            modifier = Modifier.fillMaxWidth(),
+                        val sessAccent = parseHexColor(session.boardThemeAccent, boardAccent)
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            val sessAccent = parseHexColor(session.boardThemeAccent, boardAccent)
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 10.dp, bottom = 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            // Top row: board dot + full-width title + duration
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(end = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                // Top row: board dot + full-width title + duration
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(end = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                Box(Modifier.size(8.dp).clip(CircleShape).background(sessAccent))
+                                Text(
+                                    session.cardTitle ?: stringResource(Res.string.ui_focus_session),
+                                    color = c.textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    formatDuration(session.focusedSeconds),
+                                    color = c.textPrimary,
+                                    fontSize = 13.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            // Bottom row: metadata flow on left + Repeat/Delete actions on right
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(start = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                FlowRow(
+                                    modifier = Modifier.weight(1f),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    Box(Modifier.size(8.dp).clip(CircleShape).background(sessAccent))
-                                    Text(
-                                        session.cardTitle ?: stringResource(Res.string.ui_focus_session),
-                                        color = c.textPrimary,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Text(
-                                        formatDuration(session.focusedSeconds),
-                                        color = c.textPrimary,
-                                        fontSize = 13.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold,
-                                    )
+                                    val sessBoard = session.boardName
+                                    if (selectedBoardFilterId.isNullOrBlank() && !sessBoard.isNullOrBlank()) {
+                                        Text(
+                                            sessBoard,
+                                            color = ensureAccentContrast(sessAccent, c.surface, 4.5f),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Text(rangeText, color = c.textMuted, fontSize = 11.sp)
+                                    Surface(shape = RoundedCornerShape(KntRadii.rPill), color = c.surfaceAlt) {
+                                        Text(
+                                            focusStatusLabel(session.status),
+                                            color = statusColor,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                        )
+                                    }
                                 }
-                                // Bottom row: metadata flow on left + Repeat/Delete actions on right
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    FlowRow(
-                                        modifier = Modifier.weight(1f),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    ) {
-                                        val sessBoard = session.boardName
-                                        if (selectedBoardFilterId.isNullOrBlank() && !sessBoard.isNullOrBlank()) {
-                                            Text(
-                                                sessBoard,
-                                                color = ensureAccentContrast(sessAccent, c.surface, 4.5f),
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                        Text(rangeText, color = c.textMuted, fontSize = 11.sp)
-                                        Surface(shape = RoundedCornerShape(KntRadii.rPill), color = c.surfaceAlt) {
-                                            Text(
-                                                focusStatusLabel(session.status),
-                                                color = statusColor,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                            )
-                                        }
-                                    }
-                                    if (session.cardId.isNotBlank()) {
-                                        IconButton(
-                                            onClick = {
-                                                val mins = (session.plannedSeconds / 60).coerceIn(1, Validation.MAX_FOCUS_SECONDS / 60)
-                                                onRepeatSession(session.cardId, mins)
-                                            },
-                                            modifier = Modifier.size(44.dp),
-                                        ) {
-                                            Icon(painterResource(KntIcons.Replay), contentDescription = stringResource(Res.string.focus_repeat), tint = ensureAccentContrast(boardAccent, c.surface, 4.5f), modifier = Modifier.size(18.dp))
-                                        }
-                                    }
+                                if (session.cardId.isNotBlank()) {
                                     IconButton(
-                                        enabled = !readOnly,
-                                        onClick = { onDeleteSession(session.id) },
+                                        onClick = {
+                                            val mins = (session.plannedSeconds / 60).coerceIn(1, Validation.MAX_FOCUS_SECONDS / 60)
+                                            onRepeatSession(session.cardId, mins)
+                                        },
                                         modifier = Modifier.size(44.dp),
                                     ) {
-                                        Icon(painterResource(KntIcons.DeleteOutline), contentDescription = stringResource(Res.string.ui_delete_focus_session), tint = c.textMuted, modifier = Modifier.size(18.dp))
+                                        Icon(painterResource(KntIcons.Replay), contentDescription = stringResource(Res.string.focus_repeat), tint = ensureAccentContrast(boardAccent, c.surface, 4.5f), modifier = Modifier.size(18.dp))
                                     }
+                                }
+                                IconButton(
+                                    enabled = !readOnly,
+                                    onClick = { onDeleteSession(session.id) },
+                                    modifier = Modifier.size(44.dp),
+                                ) {
+                                    Icon(painterResource(KntIcons.DeleteOutline), contentDescription = stringResource(Res.string.ui_delete_focus_session), tint = c.textMuted, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
                     }
                 }
             }
-            if (sessionsHasMore) {
-                OutlinedButton(
-                    onClick = onLoadMoreSessions,
-                    enabled = !sessionsLoading && !readOnly,
-                    border = BorderStroke(1.dp, c.border),
-                    shape = RoundedCornerShape(KntRadii.rMd),
-                ) {
-                    Text(
-                        if (sessionsLoading) stringResource(Res.string.ui_loading) else stringResource(Res.string.ui_load_more_sessions),
-                        color = c.textPrimary,
-                        fontSize = 12.sp,
-                    )
-                }
-            }
         }
+        if (sessionsHasMore) {
+            OutlinedButton(
+                onClick = onLoadMoreSessions,
+                enabled = !sessionsLoading && !readOnly,
+                border = BorderStroke(1.dp, c.border),
+                shape = RoundedCornerShape(KntRadii.rMd),
+            ) {
+                Text(
+                    if (sessionsLoading) stringResource(Res.string.ui_loading) else stringResource(Res.string.ui_load_more_sessions),
+                    color = c.textPrimary,
+                    fontSize = 12.sp,
+                )
+            }
         }
     }
 }

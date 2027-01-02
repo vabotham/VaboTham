@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Shared AuthSession/TokenProvider bridge backed by the Clerk Android SDK.
- * Clerk's prebuilt AuthView owns the interactive sign-in UI; the workspace uses the shared account menu.
+ * Clerk's prebuilt AuthView owns the interactive sign-in UI; account actions live in Settings.
  */
 class AndroidClerkAuth : AuthSession {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

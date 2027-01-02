@@ -167,8 +167,6 @@ internal fun WebApp(
                                 userEmail = state.email,
                                 accountPortalUrl = WebBuildConfig.ACCOUNT_PORTAL_URL,
                                 appVersion = WebBuildConfig.APP_VERSION,
-                                isDark = isDark,
-                                onToggleTheme = toggleTheme,
                                 selectedLanguageTag = languageTag,
                                 onSelectLanguage = ::selectLanguage,
                                 themeMode = themeMode,

@@ -81,7 +81,6 @@ import com.vabotham.shared.data.TrelloParseResult
 import com.vabotham.shared.ui.theme.KntTheme
 import com.vabotham.shared.ui.theme.onAccentColor
 import com.vabotham.shared.platform.LocalPlatformActions
-import com.vabotham.shared.ui.screens.DesktopRailTooltip
 import com.vabotham.shared.ui.theme.KntRadii
 import com.vabotham.shared.ui.theme.ensureAccentContrast
 import com.vabotham.shared.ui.theme.platformEmojiFontFamily

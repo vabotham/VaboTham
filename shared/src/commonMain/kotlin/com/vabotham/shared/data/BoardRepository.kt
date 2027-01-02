@@ -136,7 +136,7 @@ interface BoardRepository {
         limit: Int = 200,
     ): Page<FocusCardItem> = Page()
     suspend fun createFocusSession(session: FocusSession): FocusSession = session
-    suspend fun listFocusSessions(boardId: String? = null, cursor: String? = null, limit: Int = 50): Page<FocusSession> = Page()
+    suspend fun listFocusSessions(boardId: String? = null, cursor: String? = null, limit: Int = 20): Page<FocusSession> = Page()
     suspend fun deleteFocusSession(sessionId: String) {}
     suspend fun getFocusStats(
         boardId: String? = null,

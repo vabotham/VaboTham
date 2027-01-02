@@ -99,9 +99,6 @@
     <string name="move_card_named">Mover «%1$s»</string>
     <string name="nav_boards">Tableros</string>
     <string name="nav_boards_section">TABLEROS</string>
-    <string name="nav_focus_section">ENFOQUE</string>
-    <string name="rail_offline">Sin conexión</string>
-    <string name="rail_syncing">Sincro…</string>
     <string name="rail_settings">Ajustes</string>
     <string name="rail_focus">Enfoque</string>
     <string name="offline_banner">Sin conexión. Reconectando cuando esté disponible.</string>
@@ -175,8 +172,6 @@
     <string name="ui_clear_filters">Limpiar filtros</string>
     <string name="ui_close">Cerrar</string>
     <string name="ui_close_archive">Cerrar archivo</string>
-    <string name="ui_collapse_boards">Contraer tableros</string>
-    <string name="ui_collapse_focus">Contraer enfoque</string>
     <string name="ui_collapse_lane">Contraer lista</string>
     <string name="ui_color_dot">Punto de color</string>
     <string name="ui_completed">Completada</string>
@@ -218,8 +213,6 @@
     <string name="ui_emoji">Emoji</string>
     <string name="ui_enter_a_valid_http_or_https_url">Introduce un enlace web válido (por ejemplo, https://example.com).</string>
     <string name="ui_enter_one_valid_emoji">Escribe un emoji válido.</string>
-    <string name="ui_expand_boards">Expandir tableros</string>
-    <string name="ui_expand_focus">Expandir enfoque</string>
     <string name="ui_expand_lane">Expandir lista</string>
     <string name="ui_fill_with_sample_cards">Añadir tareas de ejemplo</string>
     <string name="ui_filter_by_tags">Filtrar por etiquetas</string>
@@ -232,7 +225,6 @@
     <string name="ui_heading_3">Encabezado 3</string>
     <string name="ui_hide_emoji_picker">Ocultar selector de emojis</string>
     <string name="ui_hide_search">Ocultar búsqueda</string>
-    <string name="ui_hide_sidebar">Ocultar barra lateral</string>
     <string name="ui_idea">Idea</string>
     <string name="ui_import_board">Importar tablero</string>
     <string name="ui_importing">Importando...</string>
@@ -329,7 +321,6 @@
     <string name="ui_send_test_notification">Enviar notificación de prueba</string>
     <string name="ui_sessions">Sesiones</string>
     <string name="ui_set">Establecer</string>
-    <string name="ui_show_sidebar">Mostrar barra lateral</string>
     <string name="ui_sign_in_or_create_account">Inicia sesión o crea una cuenta</string>
     <string name="ui_sign_out">Cerrar sesión</string>
     <string name="ui_signed_in">Sesión iniciada</string>
@@ -376,8 +367,6 @@
     <string name="ui_filter_by_tags_title">Filtrar por etiquetas</string>
     <string name="ui_move_to_lane_heading">MOVER A LISTA</string>
     <string name="ui_add_card_fab">Añadir tarea</string>
-    <string name="ui_switch_to_light_mode_lower">Cambiar a modo claro</string>
-    <string name="ui_switch_to_dark_mode_lower">Cambiar a modo oscuro</string>
     <string name="err_validation">Revisa los datos introducidos e inténtalo de nuevo.</string>
     <string name="err_bad_request">No pudimos completar esa acción. Inténtalo de nuevo.</string>
     <string name="err_unauthorized">Tu sesión ha caducado. Vuelve a iniciar sesión.</string>
@@ -547,6 +536,7 @@
     <string name="agenda_truncated">Mostrando las primeras 200 tareas próximas.</string>
     <string name="focus_nav_session">Sesión</string>
     <string name="focus_nav_insights">Estadísticas</string>
+    <string name="focus_insights_tab_overview">Resumen</string>
     <string name="focus_nav_history">Historial</string>
     <string name="focus_filter_due_today">Vence hoy</string>
     <string name="focus_filter_in_progress">En curso</string>
@@ -565,8 +555,6 @@
     <string name="focus_history_subtitle">Sesiones completadas y detenidas agrupadas por día.</string>
     <string name="focus_range_all">Todo</string>
     <string name="focus_all_boards">Todos los tableros</string>
-    <string name="focus_collapse_sidebar">Ocultar panel</string>
-    <string name="focus_show_sidebar">Mostrar panel</string>
     <string name="focus_history_subtitle_board">%1$s · Sesiones completadas y detenidas agrupadas por día.</string>
     <string name="focus_decrease_5m">Reducir 5 minutos</string>
     <string name="focus_increase_5m">Aumentar 5 minutos</string>

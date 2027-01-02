@@ -132,7 +132,8 @@ import com.vabotham.shared.state.BoardController
 import com.vabotham.shared.state.FocusUiSnapshot
 import com.vabotham.shared.state.ThemeMode
 import com.vabotham.shared.state.WorkspaceViewState
-import com.vabotham.shared.ui.components.AccountMenuButton
+import com.vabotham.shared.ui.components.DesktopRailTooltip
+import com.vabotham.shared.ui.components.WorkspaceSidebarContent
 import com.vabotham.shared.ui.components.ScrollableDropdownContent
 import com.vabotham.shared.ui.components.kntHorizontalScrollbar
 import com.vabotham.shared.ui.components.kntVerticalScrollbar
@@ -148,7 +149,6 @@ import com.vabotham.shared.ui.components.DuplicateCardDialog
 import com.vabotham.shared.ui.components.FeedbackDialog
 import com.vabotham.shared.ui.components.FirstRunConsentHost
 import com.vabotham.shared.ui.components.TemplatesManagerDialog
-import com.vabotham.shared.ui.components.FocusHistoryView
 import com.vabotham.shared.ui.components.FocusInsightsView
 import com.vabotham.shared.ui.components.FocusRecoveredDialog
 import com.vabotham.shared.ui.components.FocusSessionView
@@ -229,7 +229,6 @@ fun DesktopWorkspaceScreen(
     val rootFocus = remember { FocusRequester() }
     val workspaceStateHolder = rememberSaveableStateHolder()
 
-    var panelExpanded by remember { mutableStateOf(true) }
     var showBoardSheet by remember { mutableStateOf(false) }
     var editingBoard by remember { mutableStateOf<Board?>(null) }
     var showLaneSheet by remember { mutableStateOf(false) }
@@ -247,13 +246,11 @@ fun DesktopWorkspaceScreen(
     var showArchiveDrawer by remember { mutableStateOf(false) }
     var showQuickSwitcher by remember { mutableStateOf(false) }
     var showMoveCardId by remember { mutableStateOf<String?>(null) }
-    var showOverflow by remember { mutableStateOf(false) }
     var showSettingsPage by remember { mutableStateOf(false) }
     var settingsLicensesOpen by remember { mutableStateOf(false) }
     var focusView by remember { mutableStateOf<FocusView?>(null) }
     var focusPreselectCardId by remember { mutableStateOf<String?>(null) }
     var focusPreselectMinutes by remember { mutableStateOf<Int?>(null) }
-    var railSection by remember { mutableStateOf(DesktopRailSection.Boards) }
     var showFeedbackDialog by remember { mutableStateOf(false) }
     var duplicateSourceCard by remember { mutableStateOf<CardView?>(null) }
     var showTemplatesMenu by remember { mutableStateOf(false) }
@@ -300,9 +297,7 @@ fun DesktopWorkspaceScreen(
     LaunchedEffect(openAgendaRequest) {
         if (openAgendaRequest > lastHandledAgendaReq) {
             lastHandledAgendaReq = openAgendaRequest
-            railSection = DesktopRailSection.Boards
             focusView = null
-            showOverflow = false
             showFeedbackDialog = false
             showQuickSwitcher = false
             showArchiveDrawer = false
@@ -556,7 +551,6 @@ fun DesktopWorkspaceScreen(
         val target = st.cards.firstOrNull { it.card.id == pending.cardId }
         if (target != null) {
             if (!pending.keepAgendaOpen) {
-                railSection = DesktopRailSection.Boards
                 showAgenda = false
             }
             showSettingsPage = false
@@ -571,7 +565,6 @@ fun DesktopWorkspaceScreen(
             showBoardSheet = false
             showSearch = false
             showFeedbackDialog = false
-            showOverflow = false
             editingCardId = target.card.id
             newCardLaneId = target.card.laneId
             controller.clearFormError()
@@ -585,7 +578,6 @@ fun DesktopWorkspaceScreen(
 
     fun openSettings(licensesOpen: Boolean = false) {
         controller.consumePendingOpenCard()
-        showOverflow = false
         showFeedbackDialog = false
         showQuickSwitcher = false
         showArchiveDrawer = false
@@ -602,15 +594,24 @@ fun DesktopWorkspaceScreen(
         showSettingsPage = true
     }
 
-    fun selectRailSection(section: DesktopRailSection, focusTarget: FocusView? = null) {
+    fun openBoard() {
         controller.consumePendingOpenCard()
-        railSection = section
         showAgenda = false
         showSettingsPage = false
         settingsLicensesOpen = false
-        when (section) {
-            DesktopRailSection.Boards -> focusView = null
-            DesktopRailSection.Focus -> focusView = focusTarget ?: focusView ?: FocusView.Session
+        focusView = null
+    }
+
+    fun openFocus(target: FocusView) {
+        controller.consumePendingOpenCard()
+        showSearch = false
+        showAgenda = false
+        showSettingsPage = false
+        settingsLicensesOpen = false
+        focusView = target
+        if (target == FocusView.Insights) {
+            controller.loadFocusStats(st.focusRangeDays)
+            controller.loadFocusSessions(loadMore = false)
         }
     }
 
@@ -659,11 +660,11 @@ fun DesktopWorkspaceScreen(
                         controller.redo()
                         true
                     }
-                    event.isCtrlPressed && event.key == Key.F && !overlayOpen && !showQuickSwitcher && !showAgenda -> {
+                    event.isCtrlPressed && event.key == Key.F && !overlayOpen && !showQuickSwitcher && !showAgenda && focusView == null && st.viewState == WorkspaceViewState.Board -> {
                         showSearch = true
                         true
                     }
-                    !event.isCtrlPressed && event.key == Key.N && !overlayOpen && !showQuickSwitcher && !showAgenda -> {
+                    !event.isCtrlPressed && event.key == Key.N && !overlayOpen && !showQuickSwitcher && !showAgenda && focusView == null && st.viewState == WorkspaceViewState.Board -> {
                         val lane = st.lanes.firstOrNull() ?: return@onPreviewKeyEvent false
                         editingCardId = null
                         newCardLaneId = lane.id
@@ -683,588 +684,238 @@ fun DesktopWorkspaceScreen(
             )
         }
         Row(modifier = Modifier.fillMaxSize()) {
-            DesktopNavigationRail(
-                panelExpanded = panelExpanded,
-                onTogglePanel = { panelExpanded = !panelExpanded },
-                railSection = railSection,
-                showSettingsPage = showSettingsPage,
-                onSelectBoards = { selectRailSection(DesktopRailSection.Boards) },
-                onSelectFocus = { selectRailSection(DesktopRailSection.Focus) },
-                onOpenSettings = { openSettings() },
+            WorkspaceSidebarContent(
+                boards = st.boards,
+                activeBoardId = st.activeBoard?.id,
+                agendaSelected = !showSettingsPage && showAgenda,
+                agendaBadgeCount = agendaDisplayCount(st.agenda),
+                agendaHasOverdue = agendaHasOverdue(st.agenda),
+                focusSelected = !showSettingsPage && focusView == FocusView.Session,
+                insightsSelected = !showSettingsPage && focusView == FocusView.Insights,
+                settingsSelected = showSettingsPage,
                 focusTimerActive = st.focus.state != FocusState.Idle,
+                focusRemainingSeconds = st.focus.remainingSeconds,
                 isOffline = st.isOffline,
                 lastSyncedAtMs = st.lastSyncedAtMs,
-                boardAccent = c.accent,
+                showTooltips = true,
+                onCreateBoard = {
+                    editingBoard = null
+                    controller.clearFormError()
+                    showBoardSheet = true
+                },
+                onOpenAgenda = {
+                    controller.consumePendingOpenCard()
+                    showSearch = false
+                    showSettingsPage = false
+                    settingsLicensesOpen = false
+                    focusView = null
+                    showAgenda = true
+                    controller.loadAgenda(force = true)
+                },
+                onSelectBoard = { board ->
+                    openBoard()
+                    controller.selectBoard(board.id)
+                },
+                onEditBoard = { board ->
+                    editingBoard = board
+                    controller.clearFormError()
+                    showBoardSheet = true
+                },
+                onOpenFocus = { openFocus(FocusView.Session) },
+                onOpenInsights = { openFocus(FocusView.Insights) },
+                onOpenSettings = { openSettings() },
+                modifier = Modifier.width(248.dp),
             )
             Box(Modifier.width(1.dp).fillMaxHeight().background(c.borderSubtle))
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                Surface(color = c.surface.copy(alpha = 0.94f)) {
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(end = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                if (!showSettingsPage) {
+                    Surface(color = c.surface.copy(alpha = 0.94f)) {
+                        Column {
                             Row(
-                                modifier = Modifier
-                                    .width(if (panelExpanded) 220.dp else 196.dp)
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                KntBrandMark(size = 26.dp)
-                                Text(
-                                    stringResource(Res.string.app_name),
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = c.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Box(Modifier.width(1.dp).height(24.dp).background(c.borderSubtle))
-                            if (showSettingsPage) {
-                                Spacer(Modifier.weight(1f))
-                            } else {
-                            val activeBoard = st.activeBoard
-                            if (showAgenda) {
-                                Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                                    Text(
-                                        stringResource(Res.string.agenda_title),
-                                        color = c.textPrimary,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            } else if (focusView != null) {
-                                Column(modifier = Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                                    Text(
-                                        when (focusView) {
-                                            FocusView.Session -> stringResource(Res.string.focus_nav_session)
-                                            FocusView.Insights -> stringResource(Res.string.focus_nav_insights)
-                                            FocusView.History -> stringResource(Res.string.focus_nav_history)
-                                            null -> ""
-                                        },
-                                        color = c.textPrimary,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            } else if (activeBoard != null) {
-                                val headerTip = if (activeBoard.description.isNotBlank()) {
-                                    "${activeBoard.name}\n${activeBoard.description}"
-                                } else {
-                                    activeBoard.name
-                                }
-                                Box(modifier = Modifier.weight(1f)) {
-                                    DesktopRailTooltip(headerTip) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(KntRadii.rMd))
-                                                .clickable {
-                                                    editingBoard = activeBoard
-                                                    controller.clearFormError()
-                                                    showBoardSheet = true
-                                                }
-                                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                                        ) {
-                                            LanePrefixIcon(
-                                                activeBoard.prefixMode,
-                                                activeBoard.iconKind,
-                                                activeBoard.iconValue,
-                                                boardAccent,
-                                                iconSize = 16.dp,
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    activeBoard.name,
-                                                    color = c.textPrimary,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 16.sp,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
+                                val activeBoard = st.activeBoard
+                                if (showAgenda) {
+                                    Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                                        Text(
+                                            stringResource(Res.string.agenda_title),
+                                            color = c.textPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 16.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                } else if (focusView != null) {
+                                    Column(modifier = Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                                        Text(
+                                            when (focusView) {
+                                                FocusView.Session -> stringResource(Res.string.focus_nav_session)
+                                                FocusView.Insights -> stringResource(Res.string.focus_nav_insights)
+                                                null -> ""
+                                            },
+                                            color = c.textPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 16.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                } else if (activeBoard != null) {
+                                    val headerTip = if (activeBoard.description.isNotBlank()) {
+                                        "${activeBoard.name}\n${activeBoard.description}"
+                                    } else {
+                                        activeBoard.name
+                                    }
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        DesktopRailTooltip(headerTip) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                            ) {
+                                                LanePrefixIcon(
+                                                    activeBoard.prefixMode,
+                                                    activeBoard.iconKind,
+                                                    activeBoard.iconValue,
+                                                    boardAccent,
+                                                    iconSize = 16.dp,
                                                 )
-                                                if (activeBoard.description.isNotBlank()) {
+                                                Spacer(Modifier.width(8.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
                                                     Text(
-                                                        activeBoard.description.replace('\n', ' '),
-                                                        color = c.textMuted,
-                                                        fontSize = 11.sp,
-                                                        lineHeight = 15.sp,
+                                                        activeBoard.name,
+                                                        color = c.textPrimary,
+                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 16.sp,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
                                                     )
+                                                    if (activeBoard.description.isNotBlank()) {
+                                                        Text(
+                                                            activeBoard.description.replace('\n', ' '),
+                                                            color = c.textMuted,
+                                                            fontSize = 11.sp,
+                                                            lineHeight = 15.sp,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
                                     }
+                                } else {
+                                    Spacer(Modifier.weight(1f))
                                 }
-                            } else {
-                                Spacer(Modifier.weight(1f))
-                            }
 
-                            if (focusView == null && !showAgenda) {
-                            val boardTemplates = st.cards.filter { it.card.isTemplate }.sortedBy { it.card.position }
-                            if (boardTemplates.isNotEmpty()) {
-                                TextButton(onClick = { showTemplatesMenu = true }) {
-                                    Text(
-                                        "${stringResource(Res.string.card_template_badge)} (${boardTemplates.size})",
-                                        color = ensureAccentContrast(boardAccent, c.surface, 4.5f),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            }
-                            IconButton(onClick = { showTagDialog = true }) {
-                                Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        painterResource(KntIcons.Tag),
-                                        contentDescription = stringResource(Res.string.ui_filter_by_tags),
-                                        tint = if (st.filterTagIds.isNotEmpty()) boardAccent else c.textSecondary,
-                                    )
-                                    if (st.filterTagIds.isNotEmpty()) {
-                                        BadgeDot(
-                                            text = if (st.filterTagIds.size > 9) "9+" else "${st.filterTagIds.size}",
-                                            bg = boardAccent,
-                                            compact = true,
-                                            modifier = Modifier.align(Alignment.TopEnd),
-                                        )
-                                    }
-                                }
-                            }
-                            IconButton(onClick = { showSearch = !showSearch }) {
-                                Icon(painterResource(KntIcons.Search), contentDescription = stringResource(Res.string.ui_search_cards), tint = c.textSecondary)
-                            }
-                            IconButton(onClick = {
-                                controller.refreshReminders()
-                                showRemindersDialog = true
-                            }) {
-                                Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        painter = painterResource(if (st.dueReminders.isNotEmpty()) KntIcons.NotificationsActive else KntIcons.Notifications),
-                                        contentDescription = stringResource(Res.string.ui_reminders),
-                                        tint = if (st.dueReminders.isNotEmpty()) c.danger else c.textSecondary,
-                                    )
-                                    val count = st.dueReminders.size.takeIf { it > 0 } ?: st.reminders.size
-                                    if (count > 0) {
-                                        BadgeDot(
-                                            text = if (count > 9) "9+" else "$count",
-                                            bg = if (st.dueReminders.isNotEmpty()) c.danger else c.accent,
-                                            compact = true,
-                                            modifier = Modifier.align(Alignment.TopEnd),
-                                        )
-                                    }
-                                }
-                            }
-                            IconButton(onClick = {
-                                st.activeBoard?.id?.let { controller.loadArchivedCards() }
-                                showArchiveDrawer = true
-                            }) {
-                                Icon(painterResource(KntIcons.Archive), contentDescription = stringResource(Res.string.ui_archived_cards), tint = c.textSecondary)
-                            }
-                            }
-                            IconButton(onClick = onToggleTheme) {
-                                Icon(
-                                    painterResource(if (isDark) KntIcons.LightMode else KntIcons.DarkMode),
-                                    contentDescription = if (isDark) stringResource(Res.string.ui_switch_to_light_mode_lower) else stringResource(Res.string.ui_switch_to_dark_mode_lower),
-                                    tint = c.textSecondary,
-                                )
-                            }
-
-
-                            if (focusView == null && !showAgenda && st.activeBoard != null) {
-                                Box {
-                                    IconButton(onClick = { showOverflow = true }) {
-                                        Icon(painterResource(KntIcons.MoreVert), contentDescription = stringResource(Res.string.ui_board_actions), tint = c.textSecondary)
-                                    }
-                                    DropdownMenu(
-                                        expanded = showOverflow,
-                                        onDismissRequest = { showOverflow = false },
-                                        containerColor = c.surface,
-                                    ) {
-                                        ScrollableDropdownContent {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(Res.string.ui_edit_board), color = c.textPrimary) },
-                                                leadingIcon = { Icon(painterResource(KntIcons.Edit), contentDescription = null, tint = c.textSecondary) },
-                                                onClick = {
-                                                    showOverflow = false
-                                                    editingBoard = st.activeBoard
-                                                    controller.clearFormError()
-                                                    showBoardSheet = true
-                                                },
-                                            )
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(Res.string.ui_add_lane), color = c.textPrimary) },
-                                                leadingIcon = { Icon(painterResource(KntIcons.Add), contentDescription = null, tint = c.textSecondary) },
-                                                onClick = {
-                                                    showOverflow = false
-                                                    editingLane = null
-                                                    controller.clearFormError()
-                                                    showLaneSheet = true
-                                                },
+                                if (focusView == null && !showAgenda && st.viewState == WorkspaceViewState.Board) {
+                                    val boardTemplates = st.cards.filter { it.card.isTemplate }.sortedBy { it.card.position }
+                                    if (boardTemplates.isNotEmpty()) {
+                                        TextButton(onClick = { showTemplatesMenu = true }) {
+                                            Text(
+                                                "${stringResource(Res.string.card_template_badge)} (${boardTemplates.size})",
+                                                color = ensureAccentContrast(boardAccent, c.surface, 4.5f),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
                                             )
                                         }
                                     }
+                                    IconButton(onClick = { showTagDialog = true }) {
+                                        Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                painterResource(KntIcons.Tag),
+                                                contentDescription = stringResource(Res.string.ui_filter_by_tags),
+                                                tint = if (st.filterTagIds.isNotEmpty()) boardAccent else c.textSecondary,
+                                            )
+                                            if (st.filterTagIds.isNotEmpty()) {
+                                                BadgeDot(
+                                                    text = if (st.filterTagIds.size > 9) "9+" else "${st.filterTagIds.size}",
+                                                    bg = boardAccent,
+                                                    compact = true,
+                                                    modifier = Modifier.align(Alignment.TopEnd),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    IconButton(onClick = { showSearch = !showSearch }) {
+                                        Icon(painterResource(KntIcons.Search), contentDescription = stringResource(Res.string.ui_search_cards), tint = c.textSecondary)
+                                    }
+                                    IconButton(onClick = {
+                                        controller.refreshReminders()
+                                        showRemindersDialog = true
+                                    }) {
+                                        Box(modifier = Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                painter = painterResource(if (st.dueReminders.isNotEmpty()) KntIcons.NotificationsActive else KntIcons.Notifications),
+                                                contentDescription = stringResource(Res.string.ui_reminders),
+                                                tint = if (st.dueReminders.isNotEmpty()) c.danger else c.textSecondary,
+                                            )
+                                            val count = st.dueReminders.size.takeIf { it > 0 } ?: st.reminders.size
+                                            if (count > 0) {
+                                                BadgeDot(
+                                                    text = if (count > 9) "9+" else "$count",
+                                                    bg = if (st.dueReminders.isNotEmpty()) c.danger else c.accent,
+                                                    compact = true,
+                                                    modifier = Modifier.align(Alignment.TopEnd),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    IconButton(onClick = {
+                                        st.activeBoard?.id?.let { controller.loadArchivedCards() }
+                                        showArchiveDrawer = true
+                                    }) {
+                                        Icon(painterResource(KntIcons.Archive), contentDescription = stringResource(Res.string.ui_archived_cards), tint = c.textSecondary)
+                                    }
                                 }
                             }
-
-                            AccountMenuButton(
-                                userEmail = userEmail,
-                                accountPortalUrl = accountPortalUrl,
-                                boardAccent = c.accent,
-                                onOpenSettings = { openSettings() },
-                                onSignOut = onSignOut,
-                            )
-                            }
+                            val topBarRuleColor = if (!showAgenda && focusView == null) boardAccent else c.borderSubtle
+                            Box(Modifier.fillMaxWidth().height(2.dp).background(topBarRuleColor))
                         }
-                        val topBarRuleColor = if (!showAgenda && focusView == null && !showSettingsPage) boardAccent else c.borderSubtle
-                        Box(Modifier.fillMaxWidth().height(2.dp).background(topBarRuleColor))
                     }
                 }
                 Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    if (!showSettingsPage) {
-                        if (panelExpanded) {
-                        Surface(color = c.surface.copy(alpha = 0.96f)) {
-                            Column(
-                                modifier = Modifier
-                                    .width(220.dp)
-                                    .fillMaxHeight()
-                                    .padding(vertical = 12.dp),
-                            ) {
-                                when (railSection) {
-                                    DesktopRailSection.Boards -> {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text(
-                                                stringResource(Res.string.nav_boards_section),
-                                                color = c.textMuted,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                letterSpacing = 0.8.sp,
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                            IconButton(
-                                                onClick = {
-                                                    editingBoard = null
-                                                    controller.clearFormError()
-                                                    showBoardSheet = true
-                                                },
-                                                modifier = Modifier.size(30.dp),
-                                            ) {
-                                                Icon(painterResource(KntIcons.Add), contentDescription = stringResource(Res.string.ui_new_board), tint = c.accent)
-                                            }
-                                        }
-                                        val agendaBadge = agendaDisplayCount(st.agenda)
-                                        Surface(
-                                            shape = RoundedCornerShape(KntRadii.rMd),
-                                            color = if (showAgenda) c.accentSoft else Color.Transparent,
-                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp).clickable {
-                                                railSection = DesktopRailSection.Boards
-                                                focusView = null
-                                                showAgenda = true
-                                                controller.loadAgenda(force = true)
-                                            },
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.height(44.dp).padding(horizontal = 4.dp),
-                                            ) {
-                                                Icon(
-                                                    painterResource(KntIcons.CalendarToday),
-                                                    contentDescription = null,
-                                                    tint = if (showAgenda) c.accent else c.textSecondary,
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                                Spacer(Modifier.width(9.dp))
-                                                Text(
-                                                    stringResource(Res.string.agenda_title),
-                                                    color = if (showAgenda) c.textPrimary else c.textSecondary,
-                                                    fontWeight = if (showAgenda) FontWeight.SemiBold else FontWeight.Medium,
-                                                    fontSize = 14.sp,
-                                                    modifier = Modifier.weight(1f),
-                                                )
-                                                if (agendaBadge > 0) {
-                                                    val badgeBg = if (agendaHasOverdue(st.agenda)) c.danger else c.accent
-                                                    BadgeDot(
-                                                        text = if (agendaBadge > 9) "9+" else "$agendaBadge",
-                                                        bg = badgeBg,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        val boardsNavScrollState = rememberLazyListState()
-                                        LazyColumn(
-                                            state = boardsNavScrollState,
-                                            modifier = Modifier.weight(1f).kntVerticalScrollbar(boardsNavScrollState),
-                                            contentPadding = PaddingValues(vertical = 4.dp, horizontal = 10.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            items(st.boards, key = { it.id }) { board ->
-                                                val active = !showSettingsPage && !showAgenda && railSection == DesktopRailSection.Boards && focusView == null && board.id == st.activeBoard?.id
-                                                val bAccent = parseHexColor(board.themeAccent, c.accent)
-                                                val activeFill = blendOver(bAccent.copy(alpha = if (c.dark) 0.18f else 0.11f), c.surface)
-                                                val activeBarColor = ensureAccentContrast(bAccent, activeFill, 3f)
-                                                val activeTextColor = if (c.dark) Color.White else ensureAccentContrast(bAccent, activeFill, 4.5f)
-                                                Surface(
-                                                    shape = RoundedCornerShape(KntRadii.rMd),
-                                                    color = if (active) activeFill else Color.Transparent,
-                                                    modifier = Modifier.fillMaxWidth().clickable {
-                                                        selectRailSection(DesktopRailSection.Boards)
-                                                        controller.selectBoard(board.id)
-                                                    },
-                                                ) {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        modifier = Modifier.height(44.dp),
-                                                    ) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .width(3.dp)
-                                                                .fillMaxHeight(0.62f)
-                                                                .clip(RoundedCornerShape(KntRadii.rPill))
-                                                                .background(if (active) activeBarColor else Color.Transparent),
-                                                        )
-                                                        Spacer(Modifier.width(9.dp))
-                                                        LanePrefixIcon(
-                                                            board.prefixMode,
-                                                            board.iconKind,
-                                                            board.iconValue,
-                                                            bAccent,
-                                                            iconSize = 16.dp,
-                                                        )
-                                                        Spacer(Modifier.width(9.dp))
-                                                        Text(
-                                                            board.name,
-                                                            color = if (active) activeTextColor else c.textSecondary,
-                                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                                            fontSize = 14.sp,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis,
-                                                            modifier = Modifier.weight(1f),
-                                                        )
-                                                        IconButton(
-                                                            onClick = {
-                                                                editingBoard = board
-                                                                controller.clearFormError()
-                                                                showBoardSheet = true
-                                                            },
-                                                            modifier = Modifier.size(30.dp),
-                                                        ) {
-                                                            Icon(
-                                                                painterResource(KntIcons.Edit),
-                                                                contentDescription = stringResource(Res.string.action_edit_named, board.name),
-                                                                tint = c.textMuted,
-                                                                modifier = Modifier.size(14.dp),
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    DesktopRailSection.Focus -> {
-                                        Column(
-                                            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            val selectedSession = !showSettingsPage && focusView == FocusView.Session
-                                            val activeTimer = st.focus.state != FocusState.Idle
-                                            val sessionBg = if (selectedSession) c.accentSoft else c.surface
-                                            val sessionIcon = ensureAccentContrast(c.accent, sessionBg, 3f)
-                                            val sessionText = ensureAccentContrast(c.accent, sessionBg, 4.5f)
-                                            Surface(
-                                                shape = RoundedCornerShape(KntRadii.rMd),
-                                                color = if (selectedSession) c.accentSoft else Color.Transparent,
-                                                modifier = Modifier.fillMaxWidth().clickable {
-                                                    selectRailSection(DesktopRailSection.Focus, FocusView.Session)
-                                                },
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    modifier = Modifier.height(44.dp),
-                                                ) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .width(3.dp)
-                                                            .fillMaxHeight(0.62f)
-                                                            .clip(RoundedCornerShape(KntRadii.rPill))
-                                                            .background(if (selectedSession) sessionIcon else Color.Transparent),
-                                                    )
-                                                    Spacer(Modifier.width(9.dp))
-                                                    Icon(painterResource(KntIcons.PlayArrow), contentDescription = null, tint = if (selectedSession) sessionIcon else c.textSecondary, modifier = Modifier.size(18.dp))
-                                                    Spacer(Modifier.width(9.dp))
-                                                    Text(
-                                                        stringResource(Res.string.focus_nav_session),
-                                                        color = if (selectedSession) c.textPrimary else c.textSecondary,
-                                                        fontWeight = if (selectedSession) FontWeight.SemiBold else FontWeight.Medium,
-                                                        fontSize = 14.sp,
-                                                        modifier = Modifier.weight(1f),
-                                                    )
-                                                    if (activeTimer) {
-                                                        Text(
-                                                            FocusTimerMachine.formatMmSs(st.focus.remainingSeconds),
-                                                            color = sessionText,
-                                                            fontFamily = FontFamily.Monospace,
-                                                            fontSize = 11.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            modifier = Modifier.padding(end = 8.dp),
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                            val selectedInsights = !showSettingsPage && focusView == FocusView.Insights
-                                            val insightsBg = if (selectedInsights) c.accentSoft else c.surface
-                                            val insightsIcon = ensureAccentContrast(c.accent, insightsBg, 3f)
-                                            Surface(
-                                                shape = RoundedCornerShape(KntRadii.rMd),
-                                                color = if (selectedInsights) c.accentSoft else Color.Transparent,
-                                                modifier = Modifier.fillMaxWidth().clickable {
-                                                    selectRailSection(DesktopRailSection.Focus, FocusView.Insights)
-                                                    controller.loadFocusStats(st.focusRangeDays)
-                                                    controller.loadFocusSessions(loadMore = false)
-                                                },
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    modifier = Modifier.height(44.dp),
-                                                ) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .width(3.dp)
-                                                            .fillMaxHeight(0.62f)
-                                                            .clip(RoundedCornerShape(KntRadii.rPill))
-                                                            .background(if (selectedInsights) insightsIcon else Color.Transparent),
-                                                    )
-                                                    Spacer(Modifier.width(9.dp))
-                                                    Icon(painterResource(KntIcons.BarChart), contentDescription = null, tint = if (selectedInsights) insightsIcon else c.textSecondary, modifier = Modifier.size(18.dp))
-                                                    Spacer(Modifier.width(9.dp))
-                                                    Text(
-                                                        stringResource(Res.string.focus_nav_insights),
-                                                        color = if (selectedInsights) c.textPrimary else c.textSecondary,
-                                                        fontWeight = if (selectedInsights) FontWeight.SemiBold else FontWeight.Medium,
-                                                        fontSize = 14.sp,
-                                                    )
-                                                }
-                                            }
-                                            val selectedHistory = !showSettingsPage && focusView == FocusView.History
-                                            val historyBg = if (selectedHistory) c.accentSoft else c.surface
-                                            val historyIcon = ensureAccentContrast(c.accent, historyBg, 3f)
-                                            Surface(
-                                                shape = RoundedCornerShape(KntRadii.rMd),
-                                                color = if (selectedHistory) c.accentSoft else Color.Transparent,
-                                                modifier = Modifier.fillMaxWidth().clickable {
-                                                    selectRailSection(DesktopRailSection.Focus, FocusView.History)
-                                                    controller.loadFocusSessions(loadMore = false)
-                                                },
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    modifier = Modifier.height(44.dp),
-                                                ) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .width(3.dp)
-                                                            .fillMaxHeight(0.62f)
-                                                            .clip(RoundedCornerShape(KntRadii.rPill))
-                                                            .background(if (selectedHistory) historyIcon else Color.Transparent),
-                                                    )
-                                                    Spacer(Modifier.width(9.dp))
-                                                    Icon(painterResource(KntIcons.History), contentDescription = null, tint = if (selectedHistory) historyIcon else c.textSecondary, modifier = Modifier.size(18.dp))
-                                                    Spacer(Modifier.width(9.dp))
-                                                    Text(
-                                                        stringResource(Res.string.focus_nav_history),
-                                                        color = if (selectedHistory) c.textPrimary else c.textSecondary,
-                                                        fontWeight = if (selectedHistory) FontWeight.SemiBold else FontWeight.Medium,
-                                                        fontSize = 14.sp,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        } else {
-                            DesktopCollapsedPanel(
-                                railSection = railSection,
-                                boards = st.boards,
-                                activeBoardId = st.activeBoard?.id,
-                                focusView = focusView,
-                                focusActive = st.focus.state != FocusState.Idle,
-                                boardAccent = c.accent,
-                                agendaBadge = agendaDisplayCount(st.agenda),
-                                agendaOverdue = agendaHasOverdue(st.agenda),
-                                agendaSelected = showAgenda,
-                                onOpenAgenda = {
-                                    railSection = DesktopRailSection.Boards
-                                    focusView = null
-                                    showAgenda = true
-                                    controller.loadAgenda(force = true)
+                    if (showSettingsPage) {
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                            SettingsScreen(
+                                appVersion = appVersion,
+                                userEmail = userEmail,
+                                selectedLanguageTag = selectedLanguageTag,
+                                onSelectLanguage = onSelectLanguage,
+                                themeMode = themeMode,
+                                onSelectThemeMode = onSelectThemeMode,
+                                diagnosticsEnabled = diagnosticsEnabled,
+                                onToggleDiagnostics = { enabled ->
+                                    ClientDiagnostics.setEnabled(enabled)
+                                    if (enabled) controller.flushClientDiagnostics()
                                 },
-                                onNewBoard = {
-                                    editingBoard = null
-                                    controller.clearFormError()
-                                    showBoardSheet = true
+                                accountPortalUrl = accountPortalUrl,
+                                showLicenses = settingsLicensesOpen,
+                                onShowLicensesChange = { settingsLicensesOpen = it },
+                                onSendFeedback = { showFeedbackDialog = true },
+                                onSignOut = onSignOut,
+                                onExportData = { controller.exportData() },
+                                onDeleteAccount = { controller.deleteAccount() },
+                                showBackButton = false,
+                                keepInTrayEnabled = keepInTrayEnabled,
+                                trayAvailable = trayAvailable,
+                                onToggleKeepInTray = onToggleKeepInTray,
+                                onNotificationsEnabledChanged = controller::onNotificationsConsentChanged,
+                                onBack = {
+                                    settingsLicensesOpen = false
+                                    showSettingsPage = false
                                 },
-                                onSelectBoard = { board ->
-                                    selectRailSection(DesktopRailSection.Boards)
-                                    controller.selectBoard(board.id)
-                                },
-                                onSelectFocus = { target ->
-                                    selectRailSection(DesktopRailSection.Focus, target)
-                                    if (target == FocusView.Insights) {
-                                        controller.loadFocusStats(st.focusRangeDays)
-                                    } else if (target == FocusView.History) {
-                                        controller.loadFocusSessions(loadMore = false)
-                                    }
-                                },
+                                isOffline = st.isOffline,
                             )
                         }
-                    }
-                    if (showSettingsPage) {
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    SettingsScreen(
-                        appVersion = appVersion,
-                        userEmail = userEmail,
-                        selectedLanguageTag = selectedLanguageTag,
-                        onSelectLanguage = onSelectLanguage,
-                        themeMode = themeMode,
-                        onSelectThemeMode = onSelectThemeMode,
-                        diagnosticsEnabled = diagnosticsEnabled,
-                        onToggleDiagnostics = { enabled ->
-                            ClientDiagnostics.setEnabled(enabled)
-                            if (enabled) controller.flushClientDiagnostics()
-                        },
-                        accountPortalUrl = accountPortalUrl,
-                        showLicenses = settingsLicensesOpen,
-                        onShowLicensesChange = { settingsLicensesOpen = it },
-                        onSendFeedback = { showFeedbackDialog = true },
-                        onSignOut = onSignOut,
-                        onExportData = { controller.exportData() },
-                        onDeleteAccount = { controller.deleteAccount() },
-                        keepInTrayEnabled = keepInTrayEnabled,
-                        trayAvailable = trayAvailable,
-                        onToggleKeepInTray = onToggleKeepInTray,
-                        onNotificationsEnabledChanged = controller::onNotificationsConsentChanged,
-                        onBack = {
-                            settingsLicensesOpen = false
-                            showSettingsPage = false
-                        },
-                        isOffline = st.isOffline,
-                    )
-                }
                     } else {
                         workspaceStateHolder.SaveableStateProvider("desktopWorkspace") {
                         Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                 AnimatedVisibility(
-                    visible = showSearch && !showAgenda && st.viewState == WorkspaceViewState.Board,
+                    visible = showSearch && !showAgenda && focusView == null && st.viewState == WorkspaceViewState.Board,
                     enter = fadeIn(KntMotion.tweenSpec(KntMotion.modalMs, reducedMotion = reducedMotion)) +
                         expandVertically(KntMotion.tweenSpec(KntMotion.modalMs, reducedMotion = reducedMotion)),
                     exit = fadeOut(KntMotion.tweenSpec(KntMotion.modalMs, reducedMotion = reducedMotion)) +
@@ -1378,7 +1029,6 @@ fun DesktopWorkspaceScreen(
                             .clickable {
                                 controller.consumePendingOpenCard()
                                 showAgenda = false
-                                railSection = DesktopRailSection.Focus
                                 focusView = FocusView.Session
                             },
                     ) {
@@ -1468,8 +1118,6 @@ fun DesktopWorkspaceScreen(
                                     onSelectBoardFilter = controller::setFocusBoardFilter,
                                     preselectedCardId = focusPreselectCardId,
                                     preselectedMinutes = focusPreselectMinutes,
-                                    panelCollapsed = !panelExpanded,
-                                    onTogglePanel = { panelExpanded = !panelExpanded },
                                     onStartFocus = { cardId, title, secs ->
                                         focusPreselectCardId = null
                                         focusPreselectMinutes = null
@@ -1480,7 +1128,7 @@ fun DesktopWorkspaceScreen(
                                     onExtend5m = { controller.extendFocus(300) },
                                     onFinish = controller::finishFocus,
                                     onDiscard = controller::resetFocus,
-                                    onBackToBoard = { railSection = DesktopRailSection.Boards; focusView = null },
+                                    onBackToBoard = { focusView = null },
                                 )
                             }
                             FocusView.Insights -> FocusInsightsView(
@@ -1494,20 +1142,12 @@ fun DesktopWorkspaceScreen(
                                 onSelectBoardFilter = controller::setFocusBoardFilter,
                                 onSelectRange = controller::setFocusRangeDays,
                                 onJumpToCard = { bId, cardId ->
-                                    railSection = DesktopRailSection.Boards
                                     focusView = null
                                     controller.requestOpenCard(bId ?: st.activeBoard?.id, cardId)
                                 },
-                            )
-                            FocusView.History -> FocusHistoryView(
                                 sessions = st.focusSessions,
                                 sessionsLoading = st.focusSessionsLoading,
                                 sessionsHasMore = st.focusSessionsHasMore,
-                                boardAccent = focusAccent,
-                                boardName = focusFilteredBoard?.name,
-                                boards = st.boards,
-                                selectedBoardFilterId = st.focusBoardFilterId,
-                                onSelectBoardFilter = controller::setFocusBoardFilter,
                                 readOnly = st.isReadOnly,
                                 onLoadMoreSessions = { controller.loadFocusSessions(loadMore = true) },
                                 onRepeatSession = { cardId, mins ->
@@ -2171,15 +1811,16 @@ fun DesktopWorkspaceScreen(
                 Triple(stringResource(Res.string.ui_new_board), KntIcons.Add) { showQuickSwitcher = false; editingBoard = null; controller.clearFormError(); showBoardSheet = true },
                 Triple(stringResource(Res.string.ui_new_card), KntIcons.Add) {
                     showQuickSwitcher = false
+                    openBoard()
                     st.lanes.firstOrNull()?.let { lane ->
                         editingCardId = null; newCardLaneId = lane.id; controller.clearFormError(); controller.clearCardReminders(); showCardSheet = true
                     }
                     Unit
                 },
-                Triple(stringResource(Res.string.ui_search_cards), KntIcons.Search) { showQuickSwitcher = false; showSearch = true },
-                Triple(stringResource(Res.string.ui_filter_by_tags), KntIcons.Tag) { showQuickSwitcher = false; showTagDialog = true },
+                Triple(stringResource(Res.string.ui_search_cards), KntIcons.Search) { showQuickSwitcher = false; openBoard(); showSearch = true },
+                Triple(stringResource(Res.string.ui_filter_by_tags), KntIcons.Tag) { showQuickSwitcher = false; openBoard(); showTagDialog = true },
                 Triple(stringResource(Res.string.ui_reminders), KntIcons.Notifications) { showQuickSwitcher = false; controller.refreshReminders(); showRemindersDialog = true },
-                Triple(stringResource(Res.string.ui_archived_cards), KntIcons.Archive) { showQuickSwitcher = false; st.activeBoard?.id?.let { controller.loadArchivedCards() }; showArchiveDrawer = true },
+                Triple(stringResource(Res.string.ui_archived_cards), KntIcons.Archive) { showQuickSwitcher = false; openBoard(); st.activeBoard?.id?.let { controller.loadArchivedCards() }; showArchiveDrawer = true },
                 Triple(if (isDark) stringResource(Res.string.ui_light_mode) else stringResource(Res.string.ui_dark_mode), if (isDark) KntIcons.LightMode else KntIcons.DarkMode) { showQuickSwitcher = false; onToggleTheme() },
                 Triple(stringResource(Res.string.ui_sign_out), KntIcons.Close) { showQuickSwitcher = false; onSignOut() },
             ).filter { q.isEmpty() || it.first.lowercase().contains(q) }
@@ -2194,7 +1835,7 @@ fun DesktopWorkspaceScreen(
                                 selectableIndex = index,
                                 onClick = {
                                     showQuickSwitcher = false
-                                    selectRailSection(DesktopRailSection.Boards)
+                                    openBoard()
                                     controller.selectBoard(board.id)
                                 },
                             ),
@@ -2714,13 +2355,11 @@ fun DesktopWorkspaceScreen(
                             controller.consumePendingOpenCard()
                             controller.startFocus(cardId, title, secs)
                             showAgenda = false
-                            railSection = DesktopRailSection.Focus
                             focusView = FocusView.Session
                         },
                         onOpenFocusTimer = {
                             controller.consumePendingOpenCard()
                             showAgenda = false
-                            railSection = DesktopRailSection.Focus
                             focusView = FocusView.Session
                         },
                         onPauseFocus = controller::pauseFocus,
@@ -2795,7 +2434,6 @@ fun DesktopWorkspaceScreen(
                 boardAccent = c.accent,
                 onResume = {
                     controller.resumeRecoveredFocus()
-                    railSection = DesktopRailSection.Focus
                     focusView = FocusView.Session
                 },
                 onSaveElapsed = { controller.saveRecoveredFocus() },
@@ -3177,198 +2815,3 @@ private data class QuickSwitcherRow(
     val selectableIndex: Int = -1,
     val onClick: (() -> Unit)? = null,
 )
-
-
-@Composable
-private fun DesktopCollapsedPanel(
-    railSection: DesktopRailSection,
-    boards: List<Board>,
-    activeBoardId: String?,
-    focusView: FocusView?,
-    focusActive: Boolean,
-    boardAccent: Color,
-    agendaBadge: Int,
-    agendaOverdue: Boolean,
-    agendaSelected: Boolean,
-    onOpenAgenda: () -> Unit,
-    onNewBoard: () -> Unit,
-    onSelectBoard: (Board) -> Unit,
-    onSelectFocus: (FocusView) -> Unit,
-) {
-    val c = KntTheme.colors
-    val newBoardLabel = stringResource(Res.string.ui_new_board)
-    val agendaLabel = stringResource(Res.string.agenda_title)
-    val focusSessionLabel = stringResource(Res.string.focus_nav_session)
-    val focusInsightsLabel = stringResource(Res.string.focus_nav_insights)
-    val focusHistoryLabel = stringResource(Res.string.focus_nav_history)
-    Surface(color = c.surface.copy(alpha = 0.96f)) {
-        Column(
-            modifier = Modifier
-                .width(56.dp)
-                .fillMaxHeight()
-                .padding(vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            when (railSection) {
-                DesktopRailSection.Boards -> {
-                    DesktopRailTooltip(agendaLabel) {
-                        Surface(
-                            shape = RoundedCornerShape(KntRadii.rMd),
-                            color = if (agendaSelected) c.accentSoft else Color.Transparent,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clickable { onOpenAgenda() }
-                                .semantics { contentDescription = agendaLabel },
-                        ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Icon(
-                                    painterResource(KntIcons.CalendarToday),
-                                    contentDescription = null,
-                                    tint = if (agendaSelected) ensureAccentContrast(boardAccent, c.accentSoft, 3f) else c.textSecondary,
-                                    modifier = Modifier.size(19.dp),
-                                )
-                                if (agendaBadge > 0) {
-                                    BadgeDot(
-                                        text = if (agendaBadge > 9) "9+" else "$agendaBadge",
-                                        bg = if (agendaOverdue) c.danger else boardAccent,
-                                        compact = true,
-                                        modifier = Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 3.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    DesktopRailTooltip(newBoardLabel) {
-                        IconButton(onClick = onNewBoard, modifier = Modifier.size(40.dp)) {
-                            Icon(
-                                painterResource(KntIcons.Add),
-                                contentDescription = newBoardLabel,
-                                tint = boardAccent,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                    val compactBoardsListState = rememberLazyListState()
-                    LazyColumn(
-                        state = compactBoardsListState,
-                        modifier = Modifier.weight(1f).fillMaxWidth().kntVerticalScrollbar(compactBoardsListState),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        contentPadding = PaddingValues(vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        items(boards, key = { it.id }) { board ->
-                            val active = !agendaSelected && focusView == null && board.id == activeBoardId
-                            val bAccent = parseHexColor(board.themeAccent, c.accent)
-                            val activeFill = blendOver(bAccent.copy(alpha = if (c.dark) 0.18f else 0.11f), c.surface)
-                            val activeBorder = bAccent.copy(alpha = if (c.dark) 0.55f else 0.42f)
-                            val iconColor = ensureAccentContrast(bAccent, activeFill, 3f)
-                            val collapsedTip = if (board.description.isNotBlank()) "${board.name}\n${board.description}" else board.name
-                            DesktopRailTooltip(collapsedTip) {
-                                Surface(
-                                    shape = RoundedCornerShape(KntRadii.rMd),
-                                    color = if (active) activeFill else Color.Transparent,
-                                    border = if (active) BorderStroke(1.dp, activeBorder) else null,
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clickable { onSelectBoard(board) }
-                                        .semantics { contentDescription = board.name },
-                                ) {
-                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                        LanePrefixIcon(
-                                            board.prefixMode,
-                                            board.iconKind,
-                                            board.iconValue,
-                                            if (active) iconColor else bAccent,
-                                            iconSize = 18.dp,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                DesktopRailSection.Focus -> {
-                    val sessionSelected = focusView == FocusView.Session
-                    val sessionBg = if (sessionSelected) c.accentSoft else c.surface
-                    val sessionIcon = ensureAccentContrast(boardAccent, sessionBg, 3f)
-                    val insightsSelected = focusView == FocusView.Insights
-                    val insightsBg = if (insightsSelected) c.accentSoft else c.surface
-                    val insightsIcon = ensureAccentContrast(boardAccent, insightsBg, 3f)
-                    DesktopRailTooltip(focusSessionLabel) {
-                        Surface(
-                            shape = RoundedCornerShape(KntRadii.rMd),
-                            color = if (sessionSelected) c.accentSoft else Color.Transparent,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clickable { onSelectFocus(FocusView.Session) }
-                                .semantics { contentDescription = focusSessionLabel },
-                        ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Box {
-                                    Icon(
-                                        painterResource(KntIcons.PlayArrow),
-                                        contentDescription = null,
-                                        tint = if (sessionSelected) sessionIcon else c.textSecondary,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                    if (focusActive) {
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .size(7.dp)
-                                                .clip(CircleShape)
-                                                .background(ensureAccentContrast(c.success, sessionBg, 3f)),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    DesktopRailTooltip(focusInsightsLabel) {
-                        Surface(
-                            shape = RoundedCornerShape(KntRadii.rMd),
-                            color = if (insightsSelected) c.accentSoft else Color.Transparent,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clickable { onSelectFocus(FocusView.Insights) }
-                                .semantics { contentDescription = focusInsightsLabel },
-                        ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Icon(
-                                    painterResource(KntIcons.BarChart),
-                                    contentDescription = null,
-                                    tint = if (insightsSelected) insightsIcon else c.textSecondary,
-                                    modifier = Modifier.size(19.dp),
-                                )
-                            }
-                        }
-                    }
-                    val historySelected = focusView == FocusView.History
-                    val historyBg = if (historySelected) c.accentSoft else c.surface
-                    val historyIcon = ensureAccentContrast(boardAccent, historyBg, 3f)
-                    DesktopRailTooltip(focusHistoryLabel) {
-                        Surface(
-                            shape = RoundedCornerShape(KntRadii.rMd),
-                            color = if (historySelected) c.accentSoft else Color.Transparent,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clickable { onSelectFocus(FocusView.History) }
-                                .semantics { contentDescription = focusHistoryLabel },
-                        ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Icon(
-                                    painterResource(KntIcons.History),
-                                    contentDescription = null,
-                                    tint = if (historySelected) historyIcon else c.textSecondary,
-                                    modifier = Modifier.size(19.dp),
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}

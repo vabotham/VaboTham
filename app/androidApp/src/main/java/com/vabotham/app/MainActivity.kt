@@ -141,8 +141,6 @@ class MainActivity : AppCompatActivity() {
                                 userEmail = state.email,
                                 accountPortalUrl = BuildConfig.ACCOUNT_PORTAL_URL,
                                 appVersion = BuildConfig.VERSION_NAME,
-                                isDark = isDark,
-                                onToggleTheme = { mainViewModel.toggleDarkMode(isDark) },
                                 selectedLanguageTag = languageTag,
                                 onSelectLanguage = mainViewModel::setLanguageTag,
                                 themeMode = themeMode,

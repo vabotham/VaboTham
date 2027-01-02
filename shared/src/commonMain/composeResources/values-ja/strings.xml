@@ -99,9 +99,6 @@
     <string name="move_card_named">「%1$s」を移動</string>
     <string name="nav_boards">ボード</string>
     <string name="nav_boards_section">ボード</string>
-    <string name="nav_focus_section">フォーカス</string>
-    <string name="rail_offline">オフライン</string>
-    <string name="rail_syncing">同期中</string>
     <string name="rail_settings">設定</string>
     <string name="rail_focus">フォーカス</string>
     <string name="offline_banner">オフラインです。接続が戻り次第、再接続します。</string>
@@ -175,8 +172,6 @@
     <string name="ui_clear_filters">フィルターをクリア</string>
     <string name="ui_close">閉じる</string>
     <string name="ui_close_archive">アーカイブを閉じる</string>
-    <string name="ui_collapse_boards">ボードを折りたたむ</string>
-    <string name="ui_collapse_focus">フォーカスを折りたたむ</string>
     <string name="ui_collapse_lane">リストを折りたたむ</string>
     <string name="ui_color_dot">カラードット</string>
     <string name="ui_completed">完了</string>
@@ -218,8 +213,6 @@
     <string name="ui_emoji">絵文字</string>
     <string name="ui_enter_a_valid_http_or_https_url">有効なWebリンク（例: https://example.com）を入力してください。</string>
     <string name="ui_enter_one_valid_emoji">有効な絵文字を1つ入力してください。</string>
-    <string name="ui_expand_boards">ボードを展開</string>
-    <string name="ui_expand_focus">フォーカスを展開</string>
     <string name="ui_expand_lane">リストを展開</string>
     <string name="ui_fill_with_sample_cards">サンプルタスクを追加</string>
     <string name="ui_filter_by_tags">タグで絞り込み</string>
@@ -232,7 +225,6 @@
     <string name="ui_heading_3">見出し3</string>
     <string name="ui_hide_emoji_picker">絵文字ピッカーを隠す</string>
     <string name="ui_hide_search">検索を隠す</string>
-    <string name="ui_hide_sidebar">サイドバーを隠す</string>
     <string name="ui_idea">アイデア</string>
     <string name="ui_import_board">ボードをインポート</string>
     <string name="ui_importing">インポート中...</string>
@@ -329,7 +321,6 @@
     <string name="ui_send_test_notification">テスト通知を送信</string>
     <string name="ui_sessions">セッション</string>
     <string name="ui_set">設定</string>
-    <string name="ui_show_sidebar">サイドバーを表示</string>
     <string name="ui_sign_in_or_create_account">ログインまたはアカウント作成</string>
     <string name="ui_sign_out">ログアウト</string>
     <string name="ui_signed_in">ログイン済み</string>
@@ -376,8 +367,6 @@
     <string name="ui_filter_by_tags_title">タグで絞り込み</string>
     <string name="ui_move_to_lane_heading">移動先のリスト</string>
     <string name="ui_add_card_fab">タスクを追加</string>
-    <string name="ui_switch_to_light_mode_lower">ライトモードに切り替え</string>
-    <string name="ui_switch_to_dark_mode_lower">ダークモードに切り替え</string>
     <string name="err_validation">入力内容を確認して、もう一度お試しください。</string>
     <string name="err_bad_request">操作を完了できませんでした。もう一度お試しください。</string>
     <string name="err_unauthorized">セッションの有効期限が切れました。もう一度ログインしてください。</string>
@@ -547,6 +536,7 @@
     <string name="agenda_truncated">今後のタスクの先頭200件を表示しています。</string>
     <string name="focus_nav_session">セッション</string>
     <string name="focus_nav_insights">分析</string>
+    <string name="focus_insights_tab_overview">概要</string>
     <string name="focus_nav_history">履歴</string>
     <string name="focus_filter_due_today">今日が期限</string>
     <string name="focus_filter_in_progress">進行中</string>
@@ -565,8 +555,6 @@
     <string name="focus_history_subtitle">日付ごとの完了・停止セッション。</string>
     <string name="focus_range_all">すべて</string>
     <string name="focus_all_boards">すべてのボード</string>
-    <string name="focus_collapse_sidebar">パネルを隠す</string>
-    <string name="focus_show_sidebar">パネルを表示</string>
     <string name="focus_history_subtitle_board">%1$s · 日付ごとの完了・停止セッション。</string>
     <string name="focus_decrease_5m">5分減らす</string>
     <string name="focus_increase_5m">5分増やす</string>

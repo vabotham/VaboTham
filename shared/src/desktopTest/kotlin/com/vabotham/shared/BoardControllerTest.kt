@@ -141,6 +141,7 @@ class BoardControllerTest {
         var listFocusCardsCalls = 0
         var listFocusCardsHandler: (suspend (boardId: String?, cursor: String?, limit: Int) -> Page<FocusCardItem>)? = null
         var listFocusSessionsCalls = 0
+        val listFocusSessionsLimits = mutableListOf<Int>()
         var boardChanges: BoardChanges? = null
         var listBoardsError: Throwable? = null
         var listBoardsCalls = 0
@@ -420,6 +421,7 @@ class BoardControllerTest {
         }
         override suspend fun listFocusSessions(boardId: String?, cursor: String?, limit: Int): Page<FocusSession> {
             listFocusSessionsCalls++
+            listFocusSessionsLimits.add(limit)
             return Page()
         }
     }
@@ -2516,6 +2518,7 @@ class BoardControllerTest {
         val statsBefore = repo.focusStatsRequests.size
         val sessionsBefore = repo.listFocusSessionsCalls
         val cardsBefore = repo.listFocusCardsCalls
+        assertEquals(20, repo.listFocusSessionsLimits.last())
 
         // Emit a focus SSE event for board B followed immediately by a card event for board C (coalesced).
         repo.eventsFlow.emit(SseMessage.Event(boardId = "b2", entity = "focus", op = "upsert", rev = 10))
