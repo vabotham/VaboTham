@@ -24,10 +24,11 @@ junit = "4.13.2"
 glance = "1.1.1"
 work = "2.12.0"
 androidCompileSdk = "37"
-androidCompileSdkMinor = "1"
+androidCompileSdkMinor = "2"
 androidMinSdk = "26"
 androidTargetSdk = "36"
 jna = "5.19.1"
+markdownRenderer = "0.47.0"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
@@ -77,6 +78,7 @@ compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", v
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMultiplatform" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
+markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "markdownRenderer" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

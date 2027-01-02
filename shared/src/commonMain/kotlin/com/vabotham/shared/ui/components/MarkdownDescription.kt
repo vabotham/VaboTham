@@ -82,6 +82,7 @@ import com.vabotham.shared.resources.*
 import org.jetbrains.compose.resources.stringResource
 import com.vabotham.core.MarkdownEditResult
 import com.vabotham.core.MarkdownEdits
+import com.vabotham.core.MarkdownLinkTarget
 import com.vabotham.shared.platform.LocalPlatformActions
 import com.vabotham.shared.ui.theme.KntTheme
 import com.vabotham.shared.ui.theme.KntRadii
@@ -139,6 +140,7 @@ fun MarkdownDescriptionSection(
     var linkError by remember { mutableStateOf<String?>(null) }
     var linkSelStart by remember { mutableIntStateOf(0) }
     var linkSelEnd by remember { mutableIntStateOf(0) }
+    var linkEditTarget by remember { mutableStateOf<MarkdownLinkTarget.ExistingInlineLink?>(null) }
 
     // <= 0 means auto-grow up to default cap; positive value is a manual dragged height in dp.
     var manualHeightDp by rememberSaveable { mutableFloatStateOf(-1f) }
@@ -251,25 +253,13 @@ fun MarkdownDescriptionSection(
                 }
 
                 MarkdownToolButton(KntIcons.FormatBold, stringResource(Res.string.ui_bold)) {
-                    apply(
-                        MarkdownEdits.wrap(
-                            value.text, selectionStart(), selectionEnd(), "**", "**", boldPlaceholder,
-                        ),
-                    )
+                    apply(MarkdownEdits.toggleBold(value.text, selectionStart(), selectionEnd(), boldPlaceholder))
                 }
                 MarkdownToolButton(KntIcons.FormatItalic, stringResource(Res.string.ui_italic)) {
-                    apply(
-                        MarkdownEdits.wrap(
-                            value.text, selectionStart(), selectionEnd(), "*", "*", italicPlaceholder,
-                        ),
-                    )
+                    apply(MarkdownEdits.toggleItalic(value.text, selectionStart(), selectionEnd(), italicPlaceholder))
                 }
                 MarkdownToolButton(KntIcons.StrikethroughS, stringResource(Res.string.ui_strikethrough)) {
-                    apply(
-                        MarkdownEdits.wrap(
-                            value.text, selectionStart(), selectionEnd(), "~~", "~~", strikethroughPlaceholder,
-                        ),
-                    )
+                    apply(MarkdownEdits.toggleStrikethrough(value.text, selectionStart(), selectionEnd(), strikethroughPlaceholder))
                 }
                 MarkdownToolButton(KntIcons.FormatListBulleted, stringResource(Res.string.ui_bulleted_list)) {
                     apply(MarkdownEdits.bulletList(value.text, selectionStart(), selectionEnd()))
@@ -281,18 +271,26 @@ fun MarkdownDescriptionSection(
                     apply(MarkdownEdits.quote(value.text, selectionStart(), selectionEnd()))
                 }
                 MarkdownToolButton(KntIcons.Code, stringResource(Res.string.ui_inline_code)) {
-                    apply(
-                        MarkdownEdits.wrap(
-                            value.text, selectionStart(), selectionEnd(), "`", "`", codePlaceholder,
-                        ),
-                    )
+                    apply(MarkdownEdits.toggleInlineCode(value.text, selectionStart(), selectionEnd(), codePlaceholder))
                 }
                 MarkdownToolButton(KntIcons.Link, stringResource(Res.string.ui_insert_link)) {
-                    linkSelStart = selectionStart()
-                    linkSelEnd = selectionEnd()
-                    linkUrl = "https://"
-                    linkError = null
-                    showLinkDialog = true
+                    when (val target = MarkdownEdits.linkTarget(value.text, selectionStart(), selectionEnd())) {
+                        MarkdownLinkTarget.Blocked -> Unit
+                        MarkdownLinkTarget.NewLink -> {
+                            linkEditTarget = null
+                            linkSelStart = selectionStart()
+                            linkSelEnd = selectionEnd()
+                            linkUrl = "https://"
+                            linkError = null
+                            showLinkDialog = true
+                        }
+                        is MarkdownLinkTarget.ExistingInlineLink -> {
+                            linkEditTarget = target
+                            linkUrl = MarkdownEdits.linkDestinationText(value.text, target)
+                            linkError = null
+                            showLinkDialog = true
+                        }
+                    }
                 }
             }
         }
@@ -343,7 +341,26 @@ fun MarkdownDescriptionSection(
                 }
                 OutlinedTextField(
                     value = value,
-                    onValueChange = onValueChange,
+                    onValueChange = { newValue ->
+                        val adjusted = MarkdownEdits.continueListOnNewline(
+                            oldText = value.text,
+                            oldSelStart = value.selection.start,
+                            oldSelEnd = value.selection.end,
+                            newText = newValue.text,
+                            newSelStart = newValue.selection.start,
+                            newSelEnd = newValue.selection.end,
+                        )
+                        onValueChange(
+                            if (adjusted == null) {
+                                newValue
+                            } else {
+                                TextFieldValue(
+                                    text = adjusted.text,
+                                    selection = TextRange(adjusted.selectionStart, adjusted.selectionEnd),
+                                )
+                            },
+                        )
+                    },
                     enabled = !readOnly,
                     placeholder = { Text(stringResource(Res.string.ui_add_details_or_markdown_notes)) },
                     minLines = if (manualHeight == null) 3 else 1,
@@ -365,11 +382,11 @@ fun MarkdownDescriptionSection(
                             if (event.type == KeyEventType.KeyDown && event.isCtrlPressed) {
                                 when (event.key) {
                                     Key.B -> {
-                                        apply(MarkdownEdits.wrap(value.text, selectionStart(), selectionEnd(), "**", "**", boldPlaceholder))
+                                        apply(MarkdownEdits.toggleBold(value.text, selectionStart(), selectionEnd(), boldPlaceholder))
                                         true
                                     }
                                     Key.I -> {
-                                        apply(MarkdownEdits.wrap(value.text, selectionStart(), selectionEnd(), "*", "*", italicPlaceholder))
+                                        apply(MarkdownEdits.toggleItalic(value.text, selectionStart(), selectionEnd(), italicPlaceholder))
                                         true
                                     }
                                     else -> false
@@ -433,12 +450,14 @@ fun MarkdownDescriptionSection(
     }
 
     if (showLinkDialog) {
+        fun closeLinkDialog() {
+            showLinkDialog = false
+            linkError = null
+            linkEditTarget = null
+            pendingFocus = true
+        }
         AlertDialog(
-            onDismissRequest = {
-                showLinkDialog = false
-                linkError = null
-                pendingFocus = true
-            },
+            onDismissRequest = { closeLinkDialog() },
             containerColor = c.surface,
             title = { Text(stringResource(Res.string.ui_insert_link), color = c.textPrimary, fontWeight = FontWeight.SemiBold) },
             text = {
@@ -461,18 +480,22 @@ fun MarkdownDescriptionSection(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val result = MarkdownEdits.link(
-                        value.text,
-                        linkSelStart,
-                        linkSelEnd,
-                        linkUrl,
-                        linkPlaceholder,
-                    )
+                    val editTarget = linkEditTarget
+                    val result = if (editTarget != null) {
+                        MarkdownEdits.editLinkDestination(value.text, editTarget, linkUrl)
+                    } else {
+                        MarkdownEdits.link(
+                            value.text,
+                            linkSelStart,
+                            linkSelEnd,
+                            linkUrl,
+                            linkPlaceholder,
+                        )
+                    }
                     if (result == null) {
                         linkError = invalidLinkUrlMsg
                     } else {
-                        showLinkDialog = false
-                        linkError = null
+                        closeLinkDialog()
                         apply(result)
                     }
                 }) {
@@ -480,11 +503,7 @@ fun MarkdownDescriptionSection(
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    showLinkDialog = false
-                    linkError = null
-                    pendingFocus = true
-                }) {
+                TextButton(onClick = { closeLinkDialog() }) {
                     Text(stringResource(Res.string.cancel), color = c.textSecondary)
                 }
             },

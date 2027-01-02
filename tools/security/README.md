@@ -27,8 +27,11 @@
     or DB passwords; `LogRedactor` scrubs message/MDC/exception/stacktrace fields as
     defense-in-depth (unit-tested); config/URL parse errors are secret-free (unit-tested); auth
     logs only key counts/error categories.
-  - **Markdown XSS:** shared `MarkdownParser` interprets no raw HTML/JS; links are restricted to
-    `http(s)` (`javascript:` rejected); covered by `MarkdownCoreParityTest`.
+  - **Markdown XSS:** shared `MarkdownPreview` uses the maintained Compose Multiplatform renderer
+    (`multiplatform-markdown-renderer`) with a strict custom annotator/components: raw HTML stays
+    literal, images are inert with no remote/Coil loading, and only validated `http(s)` links are
+    styled/clickable (unsafe schemes, email autolinks, and unsafe reference definitions render plain
+    text); core URL/link/toggle/list helpers are covered by `MarkdownCoreParityTest`.
 
 ## Runtime posture
 
@@ -71,7 +74,10 @@
   UI prefs live in `%APPDATA%\VaboTham` on Windows or XDG config on Linux. Secret-store reads
   distinguish `Missing` from `Unavailable`; unavailable storage surfaces `AuthKeyringUnavailable` (Windows) or
   `AuthKeyringUnavailableLinux` with package hints (Linux) and never clears stored tokens.
-- The shared pure-Kotlin `MarkdownParser` interprets no raw HTML/JS and restricts links to
-  `http(s)` (`javascript:` rejected), covered by `MarkdownCoreParityTest`, and is rendered by the
-  shared Compose `MarkdownPreview`/`MarkdownDescription` via `Text`/`AnnotatedString` (never
-  WebView/raw HTML/JS).
+- Shared `MarkdownPreview`/`MarkdownDescription` render via Compose text/annotated strings (never
+  WebView/raw HTML/JS): the maintained Compose Multiplatform Markdown renderer runs through a
+  strict custom annotator/components that keep raw HTML literal, keep images inert with zero
+  network loading, and restrict clickable links to validated `http(s)` (unsafe schemes/email
+  autolinks/unsafe reference definitions render plain text). Core pure helpers (`MarkdownEdits`)
+  cover URL validation, link/reference/image scanning, selection toggles, and list continuation
+  (`MarkdownCoreParityTest`).

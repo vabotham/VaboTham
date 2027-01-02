@@ -173,12 +173,12 @@ Note: With `REDIS_URL` unset, `EventHub` (SSE) and in-memory rate limits run sin
 ### Toolchain
 - **JDK 25 LTS** (Gradle daemon, server, desktop JVM target 21; Android JVM target 17)
 - **Kotlin 2.5.0** · **Gradle 9.9.4** · **Compose Multiplatform 1.13.0** · **Ktor 3.6.3**
-- **Android SDK** platform `android-37.1` at `$ANDROID_HOME` (required for Android builds/tests)
+- **Android SDK** platform `android-37.2` at `$ANDROID_HOME` (required for Android builds/tests)
 
 ### Repository Structure
 | Path | Purpose |
 | --- | --- |
-| `core/` | Shared KMP domain models, DTOs, UUIDv7, UTC time, LexoRank, Markdown parser |
+| `core/` | Shared KMP domain models, DTOs, UUIDv7, UTC time, LexoRank, Markdown editing helpers/validation |
 | `shared/` | Shared Compose Multiplatform UI, client state (`BoardController`), offline cache, 9-locale resources |
 | `app/desktopApp/` | Windows & Linux Desktop entry point (`Compose Desktop`, tray, Windows Credential Manager / `libsecret`, desktop notifications, MSI/EXE & Linux packaging) |
 | `app/androidApp/` | Android entry point (`Clerk AuthView`, `AlarmManager`, `FocusTimerService`, Glance widget) |
