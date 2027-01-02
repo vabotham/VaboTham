@@ -139,7 +139,7 @@ import com.vabotham.shared.state.BoardController
 import com.vabotham.shared.state.FocusUiSnapshot
 import com.vabotham.shared.state.ThemeMode
 import com.vabotham.shared.state.WorkspaceViewState
-import com.vabotham.shared.ui.components.AccountMenuButton
+import com.vabotham.shared.ui.components.WorkspaceSidebarContent
 import com.vabotham.shared.ui.components.kntHorizontalScrollbar
 import com.vabotham.shared.ui.components.kntVerticalScrollbar
 import com.vabotham.shared.ui.components.AccentSwatchPicker
@@ -156,7 +156,6 @@ import com.vabotham.shared.ui.components.FeedbackDialog
 import com.vabotham.shared.ui.components.FirstRunConsentHost
 import com.vabotham.shared.ui.components.PlatformBackHandler
 import com.vabotham.shared.ui.components.TemplatesManagerDialog
-import com.vabotham.shared.ui.components.FocusHistoryView
 import com.vabotham.shared.ui.components.FocusInsightsView
 import com.vabotham.shared.ui.components.FocusRecoveredDialog
 import com.vabotham.shared.ui.components.FocusSessionView
@@ -251,8 +250,6 @@ fun MobileWorkspaceScreen(
     userEmail: String,
     accountPortalUrl: String,
     appVersion: String,
-    isDark: Boolean,
-    onToggleTheme: () -> Unit,
     selectedLanguageTag: String?,
     onSelectLanguage: (String?) -> Unit,
     themeMode: ThemeMode,
@@ -313,8 +310,6 @@ fun MobileWorkspaceScreen(
     var focusPreselectMinutes by rememberSaveable { mutableStateOf<Int?>(null) }
     var showAgenda by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(showAgenda) { controller.setAgendaVisible(showAgenda) }
-    var boardsSectionExpanded by remember { mutableStateOf(true) }
-    var focusSectionExpanded by remember { mutableStateOf(true) }
     var showFeedbackDialog by rememberSaveable { mutableStateOf(false) }
     var duplicateSourceCard by remember { mutableStateOf<CardView?>(null) }
     var showTemplatesDialog by remember { mutableStateOf(false) }
@@ -815,415 +810,76 @@ fun MobileWorkspaceScreen(
             ModalDrawerSheet(
                 drawerContainerColor = c.surface,
                 drawerContentColor = c.textPrimary,
-                modifier = Modifier.width(292.dp),
+                modifier = Modifier.width(284.dp),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(vertical = 16.dp),
-                ) {
-                    // Brand header
-                    Row(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        KntBrandMark(size = 28.dp)
-                        Text(
-                            stringResource(Res.string.app_name),
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = c.textPrimary,
-                            letterSpacing = (-0.2).sp,
-                        )
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-                    val drawerListState = rememberLazyListState()
-                    LazyColumn(
-                        state = drawerListState,
-                        modifier = Modifier.weight(1f).kntVerticalScrollbar(drawerListState),
-                        contentPadding = PaddingValues(vertical = 4.dp, horizontal = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        item {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(KntRadii.rMd))
-                                        .clickable { boardsSectionExpanded = !boardsSectionExpanded }
-                                        .padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        stringResource(Res.string.nav_boards_section),
-                                        color = c.textMuted,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.8.sp,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Icon(
-                                        painterResource(if (boardsSectionExpanded) KntIcons.ExpandLess else KntIcons.ExpandMore),
-                                        contentDescription = if (boardsSectionExpanded) stringResource(Res.string.ui_collapse_boards) else stringResource(Res.string.ui_expand_boards),
-                                        tint = c.textMuted,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        editingBoard = null
-                                        controller.clearFormError()
-                                        showBoardSheet = true
-                                        scope.launch { drawerState.close() }
-                                    },
-                                    modifier = Modifier.size(32.dp),
-                                ) {
-                                    Icon(painterResource(KntIcons.Add), contentDescription = stringResource(Res.string.ui_new_board), tint = c.accent)
-                                }
-                            }
+                WorkspaceSidebarContent(
+                    boards = st.boards,
+                    activeBoardId = st.activeBoard?.id,
+                    agendaSelected = showAgenda,
+                    agendaBadgeCount = agendaDisplayCount(st.agenda),
+                    agendaHasOverdue = agendaHasOverdue(st.agenda),
+                    focusSelected = !showAgenda && focusView == FocusView.Session,
+                    insightsSelected = !showAgenda && focusView == FocusView.Insights,
+                    settingsSelected = false,
+                    focusTimerActive = st.focus.state != FocusState.Idle,
+                    focusRemainingSeconds = st.focus.remainingSeconds,
+                    isOffline = st.isOffline,
+                    lastSyncedAtMs = st.lastSyncedAtMs,
+                    showTooltips = false,
+                    onCreateBoard = {
+                        editingBoard = null
+                        controller.clearFormError()
+                        showBoardSheet = true
+                        scope.launch { drawerState.close() }
+                    },
+                    onOpenAgenda = {
+                        controller.consumePendingOpenCard()
+                        showSearch = false
+                        focusView = null
+                        showAgenda = true
+                        controller.loadAgenda(force = true)
+                        scope.launch { drawerState.close() }
+                    },
+                    onSelectBoard = { board ->
+                        controller.consumePendingOpenCard()
+                        focusView = null
+                        showAgenda = false
+                        controller.selectBoard(board.id)
+                        scope.launch { drawerState.close() }
+                    },
+                    onEditBoard = { board ->
+                        editingBoard = board
+                        controller.clearFormError()
+                        showBoardSheet = true
+                        scope.launch { drawerState.close() }
+                    },
+                    onOpenFocus = {
+                        controller.consumePendingOpenCard()
+                        showSearch = false
+                        showAgenda = false
+                        focusView = FocusView.Session
+                        scope.launch { drawerState.close() }
+                    },
+                    onOpenInsights = {
+                        controller.consumePendingOpenCard()
+                        showSearch = false
+                        showAgenda = false
+                        focusView = FocusView.Insights
+                        controller.loadFocusStats(st.focusRangeDays)
+                        controller.loadFocusSessions(loadMore = false)
+                        scope.launch { drawerState.close() }
+                    },
+                    onOpenSettings = {
+                        controller.consumePendingOpenCard()
+                        showSearch = false
+                        scope.launch {
+                            drawerState.snapTo(DrawerValue.Closed)
+                            settingsLicensesOpen = false
+                            showSettingsPage = true
                         }
-                        item {
-                            val agendaBadge = agendaDisplayCount(st.agenda)
-                            Surface(
-                                shape = RoundedCornerShape(KntRadii.rMd),
-                                color = if (showAgenda) c.accentSoft else Color.Transparent,
-                                modifier = Modifier.fillMaxWidth().clickable {
-                                    focusView = null
-                                    showAgenda = true
-                                    controller.loadAgenda(force = true)
-                                    scope.launch { drawerState.close() }
-                                },
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.height(44.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(3.dp)
-                                            .fillMaxHeight(0.62f)
-                                            .clip(RoundedCornerShape(KntRadii.rPill))
-                                            .background(if (showAgenda) c.accent else Color.Transparent),
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Icon(
-                                        painterResource(KntIcons.CalendarToday),
-                                        contentDescription = null,
-                                        tint = if (showAgenda) c.accent else c.textSecondary,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(
-                                        stringResource(Res.string.agenda_title),
-                                        color = if (showAgenda) c.textPrimary else c.textSecondary,
-                                        fontWeight = if (showAgenda) FontWeight.SemiBold else FontWeight.Medium,
-                                        fontSize = 14.sp,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    if (agendaBadge > 0) {
-                                        val badgeBg = if (agendaHasOverdue(st.agenda)) c.danger else c.accent
-                                        BadgeDot(
-                                            text = if (agendaBadge > 9) "9+" else "$agendaBadge",
-                                            bg = badgeBg,
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                    }
-                                }
-                            }
-                        }
-                        if (boardsSectionExpanded) {
-                            itemsIndexed(st.boards, key = { _, b -> b.id }) { _, board ->
-                                val active = !showAgenda && focusView == null && board.id == st.activeBoard?.id
-                                val bAccent = parseHexColor(board.themeAccent, c.accent)
-                                Surface(
-                                    shape = RoundedCornerShape(KntRadii.rMd),
-                                    color = if (active) bAccent.copy(alpha = if (c.dark) 0.18f else 0.11f) else Color.Transparent,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            focusView = null
-                                            showAgenda = false
-                                            controller.selectBoard(board.id)
-                                            scope.launch { drawerState.close() }
-                                        },
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.height(44.dp),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(3.dp)
-                                                .fillMaxHeight(0.62f)
-                                                .clip(RoundedCornerShape(KntRadii.rPill))
-                                                .background(if (active) bAccent else Color.Transparent),
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                        LanePrefixIcon(
-                                            board.prefixMode,
-                                            board.iconKind,
-                                            board.iconValue,
-                                            bAccent,
-                                            iconSize = 16.dp,
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(
-                                            text = board.name,
-                                            color = if (active) (if (c.dark) Color.White else bAccent) else c.textSecondary,
-                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                            fontSize = 14.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        IconButton(
-                                            onClick = {
-                                                editingBoard = board
-                                                controller.clearFormError()
-                                                showBoardSheet = true
-                                                scope.launch { drawerState.close() }
-                                            },
-                                            modifier = Modifier.size(32.dp),
-                                        ) {
-                                            Icon(
-                                                painterResource(KntIcons.Edit),
-                                                contentDescription = stringResource(Res.string.action_edit_named, board.name),
-                                                tint = c.textMuted,
-                                                modifier = Modifier.size(15.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        item { Spacer(Modifier.height(8.dp)) }
-                        item {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 4.dp)
-                                    .clip(RoundedCornerShape(KntRadii.rMd))
-                                    .clickable { focusSectionExpanded = !focusSectionExpanded }
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    stringResource(Res.string.nav_focus_section),
-                                    color = c.textMuted,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(
-                                    painterResource(if (focusSectionExpanded) KntIcons.ExpandLess else KntIcons.ExpandMore),
-                                    contentDescription = if (focusSectionExpanded) stringResource(Res.string.ui_collapse_focus) else stringResource(Res.string.ui_expand_focus),
-                                    tint = c.textMuted,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
-                        if (focusSectionExpanded) {
-                            item {
-                                val selected = !showAgenda && focusView == FocusView.Session
-                                val activeTimer = st.focus.state != FocusState.Idle
-                                Surface(
-                                    shape = RoundedCornerShape(KntRadii.rMd),
-                                    color = if (selected) c.accentSoft else Color.Transparent,
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        controller.consumePendingOpenCard()
-                                        showAgenda = false
-                                        focusView = FocusView.Session
-                                        scope.launch { drawerState.close() }
-                                    },
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.height(44.dp),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(3.dp)
-                                                .fillMaxHeight(0.62f)
-                                                .clip(RoundedCornerShape(KntRadii.rPill))
-                                                .background(if (selected) c.accent else Color.Transparent),
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                        Icon(painterResource(KntIcons.PlayArrow), contentDescription = null, tint = if (selected) c.accent else c.textSecondary, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(
-                                            stringResource(Res.string.focus_nav_session),
-                                            color = if (selected) c.textPrimary else c.textSecondary,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            fontSize = 14.sp,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        if (activeTimer) {
-                                            Text(
-                                                FocusTimerMachine.formatMmSs(st.focus.remainingSeconds),
-                                                color = c.accent,
-                                                fontFamily = FontFamily.Monospace,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(end = 10.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            item {
-                                val selected = !showAgenda && focusView == FocusView.Insights
-                                Surface(
-                                    shape = RoundedCornerShape(KntRadii.rMd),
-                                    color = if (selected) c.accentSoft else Color.Transparent,
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        controller.consumePendingOpenCard()
-                                        showAgenda = false
-                                        focusView = FocusView.Insights
-                                        controller.loadFocusStats(st.focusRangeDays)
-                                        controller.loadFocusSessions(loadMore = false)
-                                        scope.launch { drawerState.close() }
-                                    },
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.height(44.dp),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(3.dp)
-                                                .fillMaxHeight(0.62f)
-                                                .clip(RoundedCornerShape(KntRadii.rPill))
-                                                .background(if (selected) c.accent else Color.Transparent),
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                        Icon(painterResource(KntIcons.BarChart), contentDescription = null, tint = if (selected) c.accent else c.textSecondary, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(
-                                            stringResource(Res.string.focus_nav_insights),
-                                            color = if (selected) c.textPrimary else c.textSecondary,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            fontSize = 14.sp,
-                                        )
-                                    }
-                                }
-                            }
-                            item {
-                                val selected = !showAgenda && focusView == FocusView.History
-                                Surface(
-                                    shape = RoundedCornerShape(KntRadii.rMd),
-                                    color = if (selected) c.accentSoft else Color.Transparent,
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        controller.consumePendingOpenCard()
-                                        showAgenda = false
-                                        focusView = FocusView.History
-                                        controller.loadFocusSessions(loadMore = false)
-                                        scope.launch { drawerState.close() }
-                                    },
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.height(44.dp),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(3.dp)
-                                                .fillMaxHeight(0.62f)
-                                                .clip(RoundedCornerShape(KntRadii.rPill))
-                                                .background(if (selected) c.accent else Color.Transparent),
-                                        )
-                                        Spacer(Modifier.width(10.dp))
-                                        Icon(painterResource(KntIcons.History), contentDescription = null, tint = if (selected) c.accent else c.textSecondary, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(
-                                            stringResource(Res.string.focus_nav_history),
-                                            color = if (selected) c.textPrimary else c.textSecondary,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            fontSize = 14.sp,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(color = c.borderSubtle, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-
-                    // Sync status footer (account identity lives in the top-bar account menu, not here)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        val drawerSyncIcon = when {
-                            st.isOffline -> KntIcons.WifiOff
-                            st.lastSyncedAtMs <= 0L -> KntIcons.Sync
-                            else -> KntIcons.CloudSync
-                        }
-                        val drawerSyncTint = ensureAccentContrast(
-                            when {
-                                st.isOffline -> c.warning
-                                st.lastSyncedAtMs <= 0L -> c.textSecondary
-                                else -> c.success
-                            },
-                            c.surface,
-                            3f,
-                        )
-                        Icon(
-                            painter = painterResource(drawerSyncIcon),
-                            contentDescription = null,
-                            tint = drawerSyncTint,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = syncStatusLabel(st.isOffline, st.lastSyncedAtMs),
-                            color = c.textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    HorizontalDivider(color = c.borderSubtle, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 2.dp)
-                            .clip(RoundedCornerShape(KntRadii.rMd))
-                            .clickable {
-                                controller.consumePendingOpenCard()
-                                scope.launch {
-                                    drawerState.snapTo(DrawerValue.Closed)
-                                    settingsLicensesOpen = false
-                                    showSettingsPage = true
-                                }
-                            }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            painterResource(KntIcons.Settings),
-                            contentDescription = null,
-                            tint = c.accent,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            stringResource(Res.string.settings_title),
-                            color = c.textPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         },
     ) {
@@ -1275,7 +931,6 @@ fun MobileWorkspaceScreen(
                                         text = when (focusView) {
                                             FocusView.Session -> stringResource(Res.string.focus_nav_session)
                                             FocusView.Insights -> stringResource(Res.string.focus_nav_insights)
-                                            FocusView.History -> stringResource(Res.string.focus_nav_history)
                                             null -> ""
                                         },
                                         color = c.textPrimary,
@@ -1290,12 +945,6 @@ fun MobileWorkspaceScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(KntRadii.rMd))
-                                        .clickable {
-                                            editingBoard = activeBoard
-                                            controller.clearFormError()
-                                            showBoardSheet = true
-                                        }
                                         .padding(horizontal = 4.dp, vertical = 4.dp),
                                 ) {
                                     LanePrefixIcon(
@@ -1362,35 +1011,34 @@ fun MobileWorkspaceScreen(
                             }
                             }
 
-                            // Compact overflow menu keeping the phone top bar uncluttered
-                            Box {
-                                val hasActiveFilter = focusView == null && !showAgenda && !showSettingsPage &&
-                                    (st.filterQuery.isNotEmpty() || st.filterTagIds.isNotEmpty())
-                                IconButton(onClick = { showOverflowMenu = true }) {
-                                    Box {
-                                        Icon(
-                                            painterResource(KntIcons.MoreVert),
-                                            contentDescription = stringResource(Res.string.ui_board_actions),
-                                            tint = if (hasActiveFilter) boardAccent else c.textSecondary,
-                                        )
-                                        if (hasActiveFilter) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(7.dp)
-                                                    .align(Alignment.TopEnd)
-                                                    .clip(CircleShape)
-                                                    .background(boardAccent),
+                            // Compact overflow menu (board actions only; theme/account live in Settings)
+                            if (focusView == null && !showAgenda && st.viewState == WorkspaceViewState.Board) {
+                                Box {
+                                    val hasActiveFilter = st.filterQuery.isNotEmpty() || st.filterTagIds.isNotEmpty()
+                                    IconButton(onClick = { showOverflowMenu = true }) {
+                                        Box {
+                                            Icon(
+                                                painterResource(KntIcons.MoreVert),
+                                                contentDescription = stringResource(Res.string.ui_board_actions),
+                                                tint = if (hasActiveFilter) boardAccent else c.textSecondary,
                                             )
+                                            if (hasActiveFilter) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(7.dp)
+                                                        .align(Alignment.TopEnd)
+                                                        .clip(CircleShape)
+                                                        .background(boardAccent),
+                                                )
+                                            }
                                         }
                                     }
-                                }
-                                DropdownMenu(
-                                    expanded = showOverflowMenu,
-                                    onDismissRequest = { showOverflowMenu = false },
-                                    containerColor = c.surface,
-                                ) {
-                                    ScrollableDropdownContent {
-                                        if (focusView == null && !showAgenda && st.viewState == WorkspaceViewState.Board) {
+                                    DropdownMenu(
+                                        expanded = showOverflowMenu,
+                                        onDismissRequest = { showOverflowMenu = false },
+                                        containerColor = c.surface,
+                                    ) {
+                                        ScrollableDropdownContent {
                                             DropdownMenuItem(
                                                 text = { Text(if (showSearch) stringResource(Res.string.ui_hide_search) else stringResource(Res.string.ui_search_cards), color = c.textPrimary) },
                                                 leadingIcon = { Icon(painterResource(KntIcons.Search), contentDescription = null, tint = c.textSecondary) },
@@ -1445,38 +1093,9 @@ fun MobileWorkspaceScreen(
                                                 )
                                             }
                                         }
-                                        DropdownMenuItem(
-                                            text = { Text(if (isDark) stringResource(Res.string.ui_light_mode) else stringResource(Res.string.ui_dark_mode), color = c.textPrimary) },
-                                            leadingIcon = {
-                                                Icon(
-                                                    painterResource(if (isDark) KntIcons.LightMode else KntIcons.DarkMode),
-                                                    contentDescription = null,
-                                                    tint = c.textSecondary,
-                                                )
-                                            },
-                                            onClick = {
-                                                showOverflowMenu = false
-                                                onToggleTheme()
-                                            },
-                                        )
                                     }
                                 }
                             }
-
-                            AccountMenuButton(
-                                userEmail = userEmail,
-                                accountPortalUrl = accountPortalUrl,
-                                boardAccent = c.accent,
-                                onOpenSettings = {
-                                    scope.launch {
-                                        drawerState.snapTo(DrawerValue.Closed)
-                                        settingsLicensesOpen = false
-                                        showSettingsPage = true
-                                    }
-                                },
-                                onSignOut = onSignOut,
-                                modifier = Modifier.padding(end = 2.dp),
-                            )
                         }
                         val topBarRuleColor = if (!showAgenda && focusView == null && !showSettingsPage) boardAccent else c.borderSubtle
                         Box(
@@ -1731,16 +1350,9 @@ fun MobileWorkspaceScreen(
                                     focusView = null
                                     controller.requestOpenCard(bId ?: st.activeBoard?.id, cardId)
                                 },
-                            )
-                            FocusView.History -> FocusHistoryView(
                                 sessions = st.focusSessions,
                                 sessionsLoading = st.focusSessionsLoading,
                                 sessionsHasMore = st.focusSessionsHasMore,
-                                boardAccent = focusAccent,
-                                boardName = focusFilteredBoard?.name,
-                                boards = st.boards,
-                                selectedBoardFilterId = st.focusBoardFilterId,
-                                onSelectBoardFilter = controller::setFocusBoardFilter,
                                 readOnly = st.isReadOnly,
                                 onLoadMoreSessions = { controller.loadFocusSessions(loadMore = true) },
                                 onRepeatSession = { cardId, mins ->

@@ -99,9 +99,6 @@
     <string name="move_card_named">Move &quot;%1$s&quot;</string>
     <string name="nav_boards">Boards</string>
     <string name="nav_boards_section">BOARDS</string>
-    <string name="nav_focus_section">FOCUS</string>
-    <string name="rail_offline">Offline</string>
-    <string name="rail_syncing">Syncing</string>
     <string name="rail_settings">Settings</string>
     <string name="rail_focus">Focus</string>
     <string name="offline_banner">You're offline. Reconnecting when available.</string>
@@ -175,8 +172,6 @@
     <string name="ui_clear_filters">Clear filters</string>
     <string name="ui_close">Close</string>
     <string name="ui_close_archive">Close archive</string>
-    <string name="ui_collapse_boards">Collapse boards</string>
-    <string name="ui_collapse_focus">Collapse focus</string>
     <string name="ui_collapse_lane">Collapse list</string>
     <string name="ui_color_dot">Color dot</string>
     <string name="ui_completed">Completed</string>
@@ -218,8 +213,6 @@
     <string name="ui_emoji">Emoji</string>
     <string name="ui_enter_a_valid_http_or_https_url">Enter a valid web link (for example, https://example.com).</string>
     <string name="ui_enter_one_valid_emoji">Enter one valid emoji.</string>
-    <string name="ui_expand_boards">Expand boards</string>
-    <string name="ui_expand_focus">Expand focus</string>
     <string name="ui_expand_lane">Expand list</string>
     <string name="ui_fill_with_sample_cards">Add example tasks</string>
     <string name="ui_filter_by_tags">Filter by tags</string>
@@ -232,7 +225,6 @@
     <string name="ui_heading_3">Heading 3</string>
     <string name="ui_hide_emoji_picker">Hide emoji picker</string>
     <string name="ui_hide_search">Hide search</string>
-    <string name="ui_hide_sidebar">Hide sidebar</string>
     <string name="ui_idea">Idea</string>
     <string name="ui_import_board">Import board</string>
     <string name="ui_importing">Importing…</string>
@@ -329,7 +321,6 @@
     <string name="ui_send_test_notification">Send test notification</string>
     <string name="ui_sessions">Sessions</string>
     <string name="ui_set">Set</string>
-    <string name="ui_show_sidebar">Show sidebar</string>
     <string name="ui_sign_in_or_create_account">Sign in or create account</string>
     <string name="ui_sign_out">Sign out</string>
     <string name="ui_signed_in">Signed in</string>
@@ -376,8 +367,6 @@
     <string name="ui_filter_by_tags_title">Filter by tags</string>
     <string name="ui_move_to_lane_heading">MOVE TO LIST</string>
     <string name="ui_add_card_fab">Add task</string>
-    <string name="ui_switch_to_light_mode_lower">Switch to light mode</string>
-    <string name="ui_switch_to_dark_mode_lower">Switch to dark mode</string>
     <string name="err_validation">Please check your input and try again.</string>
     <string name="err_bad_request">We couldn't complete that action. Please try again.</string>
     <string name="err_unauthorized">Your session has expired. Please sign in again.</string>
@@ -547,6 +536,7 @@
     <string name="agenda_truncated">Showing the first 200 upcoming tasks.</string>
     <string name="focus_nav_session">Session</string>
     <string name="focus_nav_insights">Insights</string>
+    <string name="focus_insights_tab_overview">Overview</string>
     <string name="focus_nav_history">History</string>
     <string name="focus_filter_due_today">Due today</string>
     <string name="focus_filter_in_progress">In progress</string>
@@ -565,8 +555,6 @@
     <string name="focus_history_subtitle">Completed and stopped sessions grouped by day.</string>
     <string name="focus_range_all">All</string>
     <string name="focus_all_boards">All boards</string>
-    <string name="focus_collapse_sidebar">Hide panel</string>
-    <string name="focus_show_sidebar">Show panel</string>
     <string name="focus_history_subtitle_board">%1$s · Completed and stopped sessions grouped by day.</string>
     <string name="focus_decrease_5m">Decrease by 5 minutes</string>
     <string name="focus_increase_5m">Increase by 5 minutes</string>

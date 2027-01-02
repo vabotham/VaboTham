@@ -124,6 +124,7 @@ fun SettingsScreen(
     onExportData: (suspend () -> String)? = null,
     onDeleteAccount: (suspend () -> UiMessage?)? = null,
     onBack: () -> Unit,
+    showBackButton: Boolean = true,
     keepInTrayEnabled: Boolean? = null,
     trayAvailable: Boolean = true,
     onToggleKeepInTray: ((Boolean) -> Unit)? = null,
@@ -309,6 +310,7 @@ fun SettingsScreen(
             Column(modifier = Modifier.fillMaxSize()) {
                 SettingsHeader(
                     title = stringResource(Res.string.settings_title),
+                    showBackButton = showBackButton,
                     onBack = onBack,
                 )
                 val settingsListState = rememberLazyListState()
@@ -637,7 +639,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsHeader(title: String, onBack: () -> Unit) {
+private fun SettingsHeader(title: String, onBack: () -> Unit, showBackButton: Boolean = true) {
     val c = KntTheme.colors
     Surface(color = c.surface) {
         Column {
@@ -645,16 +647,18 @@ private fun SettingsHeader(title: String, onBack: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = if (showBackButton) 8.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        painterResource(KntIcons.ArrowBack),
-                        contentDescription = stringResource(Res.string.settings_back),
-                        tint = c.textPrimary,
-                    )
+                if (showBackButton) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            painterResource(KntIcons.ArrowBack),
+                            contentDescription = stringResource(Res.string.settings_back),
+                            tint = c.textPrimary,
+                        )
+                    }
                 }
                 Text(
                     text = title,

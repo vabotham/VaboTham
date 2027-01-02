@@ -4715,7 +4715,7 @@ class BoardController(
         _state.update { it.copy(focusSessionsLoading = true) }
         locked { sessionScope }.launch {
             try {
-                val page = repo.listFocusSessions(boardFilter, cursor, 50)
+                val page = repo.listFocusSessions(boardFilter, cursor, 20)
                 var applied = false
                 locked {
                     if (epoch == sessionEpoch && reqGen == focusSessionsReqGen && _state.value.focusBoardFilterId == boardFilter) {

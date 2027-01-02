@@ -99,9 +99,6 @@
     <string name="move_card_named">&quot;%1$s&quot; ले जाएँ</string>
     <string name="nav_boards">बोर्ड</string>
     <string name="nav_boards_section">बोर्ड</string>
-    <string name="nav_focus_section">फ़ोकस</string>
-    <string name="rail_offline">ऑफ़लाइन</string>
-    <string name="rail_syncing">सिंक…</string>
     <string name="rail_settings">सेटिंग्स</string>
     <string name="rail_focus">फ़ोकस</string>
     <string name="offline_banner">आप ऑफ़लाइन हैं। उपलब्ध होते ही फिर से जुड़ जाएगा।</string>
@@ -175,8 +172,6 @@
     <string name="ui_clear_filters">फ़िल्टर साफ़ करें</string>
     <string name="ui_close">बंद करें</string>
     <string name="ui_close_archive">आर्काइव बंद करें</string>
-    <string name="ui_collapse_boards">बोर्ड समेटें</string>
-    <string name="ui_collapse_focus">फ़ोकस समेटें</string>
     <string name="ui_collapse_lane">सूची समेटें</string>
     <string name="ui_color_dot">रंगीन बिंदु</string>
     <string name="ui_completed">पूर्ण</string>
@@ -218,8 +213,6 @@
     <string name="ui_emoji">इमोजी</string>
     <string name="ui_enter_a_valid_http_or_https_url">कृपया मान्य वेब लिंक दर्ज करें (उदाहरण: https://example.com)।</string>
     <string name="ui_enter_one_valid_emoji">एक मान्य इमोजी दर्ज करें।</string>
-    <string name="ui_expand_boards">बोर्ड फैलाएँ</string>
-    <string name="ui_expand_focus">फ़ोकस फैलाएँ</string>
     <string name="ui_expand_lane">सूची फैलाएँ</string>
     <string name="ui_fill_with_sample_cards">उदाहरण कार्य जोड़ें</string>
     <string name="ui_filter_by_tags">टैग से फ़िल्टर करें</string>
@@ -232,7 +225,6 @@
     <string name="ui_heading_3">शीर्षक 3</string>
     <string name="ui_hide_emoji_picker">इमोजी पिकर छिपाएँ</string>
     <string name="ui_hide_search">खोज छिपाएँ</string>
-    <string name="ui_hide_sidebar">साइडबार छिपाएँ</string>
     <string name="ui_idea">विचार</string>
     <string name="ui_import_board">बोर्ड इंपोर्ट करें</string>
     <string name="ui_importing">इंपोर्ट किया जा रहा है...</string>
@@ -329,7 +321,6 @@
     <string name="ui_send_test_notification">परीक्षण सूचना भेजें</string>
     <string name="ui_sessions">सत्र</string>
     <string name="ui_set">सेट करें</string>
-    <string name="ui_show_sidebar">साइडबार दिखाएँ</string>
     <string name="ui_sign_in_or_create_account">साइन इन करें या खाता बनाएँ</string>
     <string name="ui_sign_out">साइन आउट करें</string>
     <string name="ui_signed_in">साइन इन हैं</string>
@@ -376,8 +367,6 @@
     <string name="ui_filter_by_tags_title">टैग से फ़िल्टर करें</string>
     <string name="ui_move_to_lane_heading">सूची में ले जाएँ</string>
     <string name="ui_add_card_fab">कार्य जोड़ें</string>
-    <string name="ui_switch_to_light_mode_lower">लाइट मोड पर जाएँ</string>
-    <string name="ui_switch_to_dark_mode_lower">डार्क मोड पर जाएँ</string>
     <string name="err_validation">कृपया अपनी जानकारी जाँचें और फिर से कोशिश करें।</string>
     <string name="err_bad_request">यह कार्य अभी पूरा नहीं हो सका। कृपया फिर प्रयास करें।</string>
     <string name="err_unauthorized">आपका सत्र समाप्त हो गया है। कृपया दोबारा साइन इन करें।</string>
@@ -547,6 +536,7 @@
     <string name="agenda_truncated">पहले 200 आगामी कार्य दिखाए जा रहे हैं।</string>
     <string name="focus_nav_session">सत्र</string>
     <string name="focus_nav_insights">विश्लेषण</string>
+    <string name="focus_insights_tab_overview">सारांश</string>
     <string name="focus_nav_history">इतिहास</string>
     <string name="focus_filter_due_today">आज देय</string>
     <string name="focus_filter_in_progress">जारी है</string>
@@ -565,8 +555,6 @@
     <string name="focus_history_subtitle">दिन के अनुसार समूहीकृत पूर्ण और रोके गए सत्र।</string>
     <string name="focus_range_all">सभी</string>
     <string name="focus_all_boards">सभी बोर्ड</string>
-    <string name="focus_collapse_sidebar">पैनल छुपाएँ</string>
-    <string name="focus_show_sidebar">पैनल दिखाएँ</string>
     <string name="focus_history_subtitle_board">%1$s · दिन के अनुसार समूहीकृत पूर्ण और रोके गए सत्र।</string>
     <string name="focus_decrease_5m">5 मिनट घटाएँ</string>
     <string name="focus_increase_5m">5 मिनट बढ़ाएँ</string>

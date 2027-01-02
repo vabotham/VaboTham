@@ -99,9 +99,6 @@
     <string name="move_card_named">ย้าย &quot;%1$s&quot;</string>
     <string name="nav_boards">บอร์ด</string>
     <string name="nav_boards_section">บอร์ด</string>
-    <string name="nav_focus_section">โฟกัส</string>
-    <string name="rail_offline">ออฟไลน์</string>
-    <string name="rail_syncing">กำลังซิงก์</string>
     <string name="rail_settings">ตั้งค่า</string>
     <string name="rail_focus">โฟกัส</string>
     <string name="offline_banner">คุณออฟไลน์อยู่ ระบบจะเชื่อมต่อใหม่เมื่อพร้อม</string>
@@ -175,8 +172,6 @@
     <string name="ui_clear_filters">ล้างตัวกรอง</string>
     <string name="ui_close">ปิด</string>
     <string name="ui_close_archive">ปิดคลังเก็บถาวร</string>
-    <string name="ui_collapse_boards">ยุบบอร์ด</string>
-    <string name="ui_collapse_focus">ยุบโฟกัส</string>
     <string name="ui_collapse_lane">ย่อรายการ</string>
     <string name="ui_color_dot">จุดสี</string>
     <string name="ui_completed">เสร็จแล้ว</string>
@@ -218,8 +213,6 @@
     <string name="ui_emoji">อีโมจิ</string>
     <string name="ui_enter_a_valid_http_or_https_url">กรุณากรอกลิงก์เว็บที่ถูกต้อง (เช่น https://example.com)</string>
     <string name="ui_enter_one_valid_emoji">กรอกอีโมจิที่ถูกต้องหนึ่งรายการ</string>
-    <string name="ui_expand_boards">ขยายบอร์ด</string>
-    <string name="ui_expand_focus">ขยายโฟกัส</string>
     <string name="ui_expand_lane">ขยายรายการ</string>
     <string name="ui_fill_with_sample_cards">เพิ่มงานตัวอย่าง</string>
     <string name="ui_filter_by_tags">กรองตามแท็ก</string>
@@ -232,7 +225,6 @@
     <string name="ui_heading_3">หัวข้อ 3</string>
     <string name="ui_hide_emoji_picker">ซ่อนตัวเลือกอีโมจิ</string>
     <string name="ui_hide_search">ซ่อนการค้นหา</string>
-    <string name="ui_hide_sidebar">ซ่อนแถบด้านข้าง</string>
     <string name="ui_idea">ไอเดีย</string>
     <string name="ui_import_board">นำเข้าบอร์ด</string>
     <string name="ui_importing">กำลังนำเข้า...</string>
@@ -329,7 +321,6 @@
     <string name="ui_send_test_notification">ส่งการแจ้งเตือนทดสอบ</string>
     <string name="ui_sessions">เซสชัน</string>
     <string name="ui_set">ตั้งค่า</string>
-    <string name="ui_show_sidebar">แสดงแถบด้านข้าง</string>
     <string name="ui_sign_in_or_create_account">ลงชื่อเข้าใช้หรือสร้างบัญชี</string>
     <string name="ui_sign_out">ออกจากระบบ</string>
     <string name="ui_signed_in">ลงชื่อเข้าใช้แล้ว</string>
@@ -376,8 +367,6 @@
     <string name="ui_filter_by_tags_title">กรองตามแท็ก</string>
     <string name="ui_move_to_lane_heading">ย้ายไปยังรายการ</string>
     <string name="ui_add_card_fab">เพิ่มงาน</string>
-    <string name="ui_switch_to_light_mode_lower">สลับเป็นโหมดสว่าง</string>
-    <string name="ui_switch_to_dark_mode_lower">สลับเป็นโหมดมืด</string>
     <string name="err_validation">โปรดตรวจสอบข้อมูลที่กรอกแล้วลองอีกครั้ง</string>
     <string name="err_bad_request">ไม่สามารถดำเนินการได้ กรุณาลองอีกครั้ง</string>
     <string name="err_unauthorized">เซสชันของคุณหมดอายุแล้ว โปรดลงชื่อเข้าใช้อีกครั้ง</string>
@@ -547,6 +536,7 @@
     <string name="agenda_truncated">แสดง 200 งานถัดไปแรก</string>
     <string name="focus_nav_session">เซสชัน</string>
     <string name="focus_nav_insights">สรุปผล</string>
+    <string name="focus_insights_tab_overview">ภาพรวม</string>
     <string name="focus_nav_history">ประวัติ</string>
     <string name="focus_filter_due_today">ครบกำหนดวันนี้</string>
     <string name="focus_filter_in_progress">กำลังทำ</string>
@@ -565,8 +555,6 @@
     <string name="focus_history_subtitle">เซสชันที่เสร็จสิ้นและหยุดพักแยกตามวัน</string>
     <string name="focus_range_all">ทั้งหมด</string>
     <string name="focus_all_boards">ทุกบอร์ด</string>
-    <string name="focus_collapse_sidebar">ซ่อนแถบด้านข้าง</string>
-    <string name="focus_show_sidebar">แสดงแถบด้านข้าง</string>
     <string name="focus_history_subtitle_board">%1$s · เซสชันที่เสร็จสิ้นและหยุดพักแยกตามวัน</string>
     <string name="focus_decrease_5m">ลด 5 นาที</string>
     <string name="focus_increase_5m">เพิ่ม 5 นาที</string>
